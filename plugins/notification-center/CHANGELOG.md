@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.32.4
+
+- **Hidden scrollbar everywhere:** the senders list on the System tab no longer has a height or a wide scrollbar of its own (the page scrolls, with the mouse wheel and the keyboard, and no visible bar). The tabs wrap instead of sliding sideways. Only the side drawer of the icon picker scrolls by itself, with its bar hidden.
+
+## 0.32.3
+
+- **Log:** a little space between the resend buttons.
+
+## 0.32.2
+
+- **Log:** the resend and Refresh buttons are more compact (32 px, exception accepted).
+
+## 0.32.1
+
+- **Panel:** the status list on the Notices tab (Shard, App, Service, Drawing, Pairing, Senders) is gone; the chips on the System tab stay.
+- **sourceTime:** the time of the source is shown as its age ("🕒 há 3 h", "há 12 min", "agora", "há 2 d") instead of the clock; a bare date or a time in the future keeps the old form.
+
 ## 0.32.0
 
 - **Scenes: live video.** A scene in the `corner` lane may hold one `video` element, `{"t":"video","x","y","w","h","src"}` (`src` an `rtsp://`, `http://` or `https://` address, `w` 64-640, `h` 36-360), for example the picture of a door camera over the broadcast. The helper starts the TV's own `gst-launch-1.0` as a child process (fixed pipeline: only the address and the size come from the scene) and shows its frames, silent, about 10 a second; the child is killed when the scene goes, when its `hold` ends and when the helper exits. If the video does not start, stops or gives no frame for 12 seconds, the request gets the status `failed` ("the video did not play or stopped") and the scene is taken off. It uses about a quarter of one core while it is on screen. `GET api` lists the feature `video` and its limits in `scene.limits.video`. A scene with a `video` anywhere but the corner lane, a second `video`, an unsafe address (spaces, quotes, `#`, `user:password@`, any other scheme) or a size outside the limits is refused with 400. Tried on the living-room TV with an `rtsp://` camera; `http(s)` addresses use a generic decoder that was not tried on a TV yet.

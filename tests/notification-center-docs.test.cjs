@@ -57,6 +57,16 @@ test('the panel links to the request generator and the documentation, without th
     for (const route of ['hooks', 'hook/<name>']) assert.ok(api.endpoints.some(e => e.path === route), 'route stays: ' + route);
 });
 
+test('no block of the panel shows a scrollbar or has a scroll of its own, except the icon drawer', () => {
+    const ui = read('ui.html');
+    assert.match(ui, /\*\s*\{[^}]*scrollbar-width:\s*none/);
+    assert.match(ui, /\*::-webkit-scrollbar\s*\{\s*display:\s*none/);
+    assert.doesNotMatch(ui, /scrollbar-width:\s*auto|::-webkit-scrollbar[^\n]*display:\s*block|::-webkit-scrollbar-(thumb|track)/);
+    assert.doesNotMatch(ui, /max-height:|overflow-[xy]:\s*(auto|scroll)/);
+    const scrolling = (ui.match(/[^{}\n]+\{[^}]*overflow:\s*(auto|scroll)[^}]*\}/g) || []).map(r => r.trim().split(/\s*\{/)[0]);
+    assert.deepEqual(scrolling, ['.dlg']);
+});
+
 test('the README points at API.md and the CHANGELOG', () => {
     assert.match(readme, /\(API\.md\)/);
     assert.match(readme, /\(CHANGELOG\.md\)/);

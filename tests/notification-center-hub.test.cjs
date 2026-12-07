@@ -154,12 +154,11 @@ test('what is older than an hour is deleted, at start and while running', () => 
 }, {config: {recent: [old('1-new', 10), old('2-old', 61), old('3-old', 60 * 24 * 20), {id: '4-undated'}]}}));
 
 test('the time of the source is shown before the message, and kept apart in the list', () => withShard(async ({call, send}) => {
-    const today = new Date(); today.setHours(0, 5, 0, 0);
-    await send({source: 'a', message: 'now', mode: 'full', sourceTime: today.getTime()});
+    await send({source: 'a', message: 'now', mode: 'full', sourceTime: Date.now() - 3 * 3600000 - 60000});
     await send({source: 'b', message: 'day', mode: 'full', sourceTime: '2020-11-06'});
     await send({source: 'c', message: 'bad', mode: 'full', sourceTime: 'yesterday'});
     const queued = (await call('GET', 'notifications')).json.notifications.map(n => n.message).sort();
-    assert.deepEqual(queued, ['bad', '🕒 00:05 · now', '🕒 06/11 · day'].sort());
+    assert.deepEqual(queued, ['bad', '🕒 há 3 h · now', '🕒 06/11 · day'].sort());
     const list = (await call('GET', 'recent')).json.recent;
     assert.deepEqual(list.map(r => [r.message, r.stamp || '']).reverse()[1], ['day', '🕒 06/11']);
 }));

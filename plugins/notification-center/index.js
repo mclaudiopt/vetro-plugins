@@ -82,6 +82,7 @@ var EMOJI_GROUPS = ['Smileys', 'People', 'Animals', 'Food', 'Travel', 'Activitie
 var SOUND_DIR = '/usr/share/feedback/sound/operation/', SOUND_GAP_MS = 800;
 var SOUND_BOOST = 3;
 var SEEN_FILE = '/tmp/notification-center-seen.json', SOUND_WAIT_MS = 10000, SOUND_POLL_MS = 50, MAX_WAITING_SOUNDS = 8;
+var SEEN_TTL_DAYS = 30, SEEN_PRUNE_MS = 86400000;
 var SOUND_FILES = { chime: 'normal_noti.wav', soft: 'select.wav', reward: 'vi_reward.wav', success: 'vi_success.wav', alert: 'vi_fail.wav', rotation: 'p_rotation_fail.wav', open: 'home_open.wav', poweron: 'power_on.wav' };
 var CUSTOM_DIR = '/home/owner/share/tmp/nc-sounds', CUSTOM_NAME_RE = /^[a-z0-9][a-z0-9-]{0,23}$/, MAX_CUSTOM = 12, MAX_WAV_BYTES = 1048576, MAX_WAV_SECONDS = 10;
 var MAX_TITLE = 40, MAX_MESSAGE = 200, MAX_QUEUE = 5, MAX_RECENT = 20, MAX_RECENT_AGE_MS = 3600000, MAX_BODY = 8192, MAX_ICON = 16;
@@ -100,6 +101,10 @@ var OVERLAY_DIR = '/home/owner/share/tmp/ncoverlay';
 var OVERLAY_COLORS = { info: '00beff', ok: '34c78f', warn: 'ffb020', alert: 'ee5a74' };
 var OVERLAY_RUNTIMECONFIG = '{"runtimeOptions":{"tfm":"netcoreapp3.1","framework":{"name":"Microsoft.NETCore.App","version":"3.1.0"},"configProperties":{"System.GC.Concurrent":false,"System.Globalization.Invariant":true}}}';
 var LANE_SET = { bar: 1, corner: 1, panel: 1 }, HELPER_LIFE_S = 10800, MAX_SHOWN = 12;
+// The source name the panel's own test buttons (examples, camera tests, remove from screen) use. It is reserved:
+// those sends go through the internal notify-self / dismiss-self routes and never need a key, so testing the
+// Shard from its own panel keeps working even when a sender called nc-test happens to have a key.
+var PANEL_SOURCE = 'nc-test';
 
 module.exports = function (ctx) {
     var vetro = ctx.vetro && typeof ctx.vetro === 'object' ? ctx.vetro : {};
@@ -781,6 +786,13 @@ module.exports = function (ctx) {
             submit(b, req.headers || {}, res);
         }));
     }
+    function handleNotifySelf(req, res) {
+        readBody(req, guard(res, function (raw) {
+            var b;
+            try { b = JSON.parse(raw); } catch (e) { return sendJson(res, 400, { error: 'invalid JSON' }); }
+            submit(b, req.headers || {}, res, undefined, true);
+        }));
+    }
 
     function handlePlay(req, res) {
         readBodyG(req, res, function (raw) {
@@ -824,13 +836,51 @@ module.exports = function (ctx) {
         return null;
     }
     var seenAt = {};
+    (function () { var sa = cfgGet().seenAt || {}, k; for (k in sa) { if (has(sa, k) && sa[k]) { seenAt[k] = sa[k]; } } })();
+    function recentAt(k) {
+        var i;
+        for (i = 0; i < recent.length; i++) { if (recent[i].source === k && recent[i].at) { return recent[i].at; } }
+        return 0;
+    }
     function noteSeen(source, category) {
         if (!source) { return; }
-        seenAt[source] = Date.now();
+        var now = Date.now();
+        seenAt[source] = now;
         var seen = cfgGet().seen || {}, s = has(seen, source) ? seen[source] : null;
-        if (s && (!category || s.indexOf(category) >= 0 || s.length >= 12)) { return; }
         if (!s && Object.keys(seen).length >= rules.MAX_SOURCES) { return; }
-        saveCfg(function (c) { c.seen = c.seen || {}; c.seen[source] = (has(c.seen, source) ? c.seen[source] : []).concat(category ? [category] : []); });
+        var add = s ? (category && s.indexOf(category) < 0 && s.length < 12 ? [category] : null) : (category ? [category] : []);
+        saveCfg(function (c) {
+            c.seen = c.seen || {};
+            c.seenAt = c.seenAt || {};
+            c.seenAt[source] = now;
+            if (add) { c.seen[source] = (has(c.seen, source) ? c.seen[source] : []).concat(add); }
+        });
+    }
+    // A sender with no stored profile (no key), never opened, that has not sent anything for SEEN_TTL_DAYS is forgotten automatically.
+    // An old config has no seenAt dates: they are filled with "now" on the first run, so nothing is ever removed by surprise.
+    function pruneSeen() {
+        saveCfg(function (c) {
+            var seen = c.seen || {}, profiles = c.profiles || {}, opened = c.opened || {};
+            var now = Date.now(), cutoff = now - SEEN_TTL_DAYS * 86400000, keys = Object.keys(seen), i, k, t;
+            c.seenAt = c.seenAt || {};
+            for (i = 0; i < keys.length; i++) {
+                k = keys[i];
+                if (has(profiles, k) || opened[k] === true) { continue; }
+                t = c.seenAt[k] || seenAt[k] || recentAt(k);
+                if (!t) { c.seenAt[k] = now; seenAt[k] = now; continue; }
+                if (t <= cutoff) {
+                    delete seen[k]; delete seenAt[k]; delete c.seenAt[k];
+                    if (has(opened, k)) { delete opened[k]; }
+                }
+            }
+        });
+    }
+    var lastSeenPrune = 0;
+    function pruneSeenMaybe(force) {
+        var now = Date.now();
+        if (!force && now - lastSeenPrune < SEEN_PRUNE_MS) { return; }
+        lastSeenPrune = now;
+        pruneSeen();
     }
     function seenSources() {
         var seen = cfgGet().seen || {}, opened = cfgGet().opened || {}, list = {};
@@ -842,9 +892,15 @@ module.exports = function (ctx) {
         return list;
     }
 
-    function admit(b, headers, res, forcedSource) {
+    function admit(b, headers, res, forcedSource, self) {
         var settings = settingsNow(), profiles = cfgGet().profiles || {};
         var source = forcedSource || rules.cleanSource(b.source || headers['x-nc-source']);
+        if (self) {
+            // The panel testing itself (the internal notify-self / dismiss-self routes): always its own test
+            // source, never keyed, disabled or rate limited. It cannot name another source.
+            source = PANEL_SOURCE;
+            return { b: rules.applyProfile(b, null), source: source, settings: settings };
+        }
         var profile = source && has(profiles, source) ? profiles[source] : null;
         if (settings.strict && !profile) { return refuse(res, 403, source ? 'unknown source' : 'source is required', source, b, false); }
         if (profile) {
@@ -1008,7 +1064,9 @@ module.exports = function (ctx) {
         function two(n) { return (n < 10 ? '0' : '') + n; }
         if (day) { d = new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3])); } else if (typeof v === 'number' && v > 1e11) { d = new Date(v); } else if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v)) { d = new Date(v); } else { return ''; }
         if (isNaN(d.getTime())) { return ''; }
-        var date = two(d.getDate()) + '/' + two(d.getMonth() + 1), time = two(d.getHours()) + ':' + two(d.getMinutes());
+        var date = two(d.getDate()) + '/' + two(d.getMonth() + 1), time = two(d.getHours()) + ':' + two(d.getMinutes()), age = now.getTime() - d.getTime(), mins = Math.floor(age / 60000);
+        // A time of day becomes its age ("h\u00E1 3 h"): it reads at a glance. A bare date, or a time in the future, keeps the clock form.
+        if (!day && age >= 0) { return '\uD83D\uDD52 ' + (mins < 1 ? 'agora' : mins < 60 ? 'h\u00E1 ' + mins + ' min' : mins < 1440 ? 'h\u00E1 ' + Math.floor(mins / 60) + ' h' : 'h\u00E1 ' + Math.floor(mins / 1440) + ' d'); }
         return '\uD83D\uDD52 ' + (day ? date : (d.toDateString() === now.toDateString() ? time : date + ' ' + time));
     }
 
@@ -1035,12 +1093,12 @@ module.exports = function (ctx) {
             submit(again, req.headers || {}, res, adm.source);
         });
     }
-    function handleDismiss(req, res) {
+    function handleDismiss(req, res, self) {
         readBodyG(req, res, function (raw) {
             var b, adm, key, ids, gone = [];
             try { b = JSON.parse(raw); } catch (e) { return sendJson(res, 400, { error: 'invalid JSON' }); }
             b = rules.isObj(b) ? b : {};
-            adm = admit(b, req.headers || {}, res);
+            adm = admit(b, req.headers || {}, res, undefined, self);
             if (!adm) { return; }
             if (!adm.source) { return sendJson(res, 400, { error: 'source is required' }); }
             key = clean(b.replace, 40) ? adm.source + '/' + clean(b.replace, 40) : '';
@@ -1053,10 +1111,10 @@ module.exports = function (ctx) {
         });
     }
 
-    function submit(b, headers, res, forcedSource) {
+    function submit(b, headers, res, forcedSource, self) {
         b = rules.isObj(b) ? b : {};
         {
-            var adm = admit(b, headers, res, forcedSource);
+            var adm = admit(b, headers, res, forcedSource, self);
             if (!adm) { return; }
             b = adm.b;
             var settings = adm.settings, source = adm.source;
@@ -1160,6 +1218,7 @@ module.exports = function (ctx) {
     function saveCfg(mut) { var c = cfgGet(); mut(c); ctx.config.set(c); }
     function handleProfiles(req, res) {
         if (req.method === 'GET') {
+            pruneSeenMaybe(false);
             var out = {}, ps = cfgGet().profiles || {};
             Object.keys(ps).forEach(function (k) { out[k] = rules.publicProfile(ps[k]); });
             return sendJson(res, 200, { profiles: out, seen: seenSources(), max: rules.MAX_SOURCES });
@@ -1170,7 +1229,7 @@ module.exports = function (ctx) {
             source = rules.cleanSource(b && b.source);
             if (!source) { return sendJson(res, 400, { error: 'source must be 1-32 characters: a-z, 0-9, . _ -' }); }
             ps = cfgGet().profiles || {};
-            if (b.delete === true) { saveCfg(function (c) { c.profiles = c.profiles || {}; delete c.profiles[source]; if (c.seen) { delete c.seen[source]; } if (c.opened) { delete c.opened[source]; } }); delete seenAt[source]; return sendJson(res, 200, { ok: true, deleted: source }); }
+            if (b.delete === true) { saveCfg(function (c) { c.profiles = c.profiles || {}; delete c.profiles[source]; if (c.seen) { delete c.seen[source]; } if (c.opened) { delete c.opened[source]; } if (c.seenAt) { delete c.seenAt[source]; } }); delete seenAt[source]; return sendJson(res, 200, { ok: true, deleted: source }); }
             if (b.opened === true) {
                 var known = has(cfgGet().seen || {}, source);
                 if (known && !has(cfgGet().opened || {}, source)) { saveCfg(function (c) { c.opened = c.opened || {}; c.opened[source] = true; }); }
@@ -1219,7 +1278,7 @@ module.exports = function (ctx) {
     }
 
     return {
-        start: function () { loadCustom(); loadThemes(); },
+        start: function () { loadCustom(); loadThemes(); pruneSeenMaybe(true); },
         stop: function () { abortFetches(); cancelSounds(); laneStop(); queue = []; writeQueueFile(); },
         status: function () { prune(); return { queued: queue.length, appId: appId() }; },
         route: function (req, res, sub) {
@@ -1250,6 +1309,8 @@ module.exports = function (ctx) {
             if (sub === 'examples' && req.method === 'GET') { sendFile(res, 'examples.json', 'application/json; charset=utf-8'); return true; }
             if (sub === 'show' && req.method === 'POST') { handleShow(req, res); return true; }
             if (sub === 'dismiss' && req.method === 'POST') { handleDismiss(req, res); return true; }
+            if (sub === 'notify-self' && req.method === 'POST') { handleNotifySelf(req, res); return true; }
+            if (sub === 'dismiss-self' && req.method === 'POST') { handleDismiss(req, res, true); return true; }
             if (sub === 'notifications' && req.method === 'GET') {
                 if (/[?&]src=app(&|$)/.test(String(req.url || ''))) {
                     mark('poll', req);

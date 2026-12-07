@@ -33,7 +33,7 @@ button:disabled, input:disabled, select:disabled { opacity: .45; cursor: default
 input[type=text], input[type=time], select { width: 100%; min-width: 0; margin-bottom: 8px; }
 input::placeholder, textarea::placeholder { color: var(--muted); }
 textarea { width: 100%; min-height: 84px; padding: 10px; margin-top: 6px; font: 12px/1.4 ui-monospace, Consolas, monospace; resize: vertical; }
-input[type=range] { min-height: 40px; border: 0; background: none; accent-color: var(--accent); flex: 1; min-width: 80px; }
+input[type=number] { min-height: 40px; padding: 6px 14px; flex: 1; min-width: 80px; margin-bottom: 0; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .send { background: var(--action); border-color: var(--action); font-weight: 500; }
 .send:hover:not(:disabled) { background: var(--action-hover); border-color: var(--action-hover); }
@@ -46,20 +46,14 @@ button.done { color: var(--ok) !important; border-color: var(--ok-line) !importa
 button.fail { color: var(--danger) !important; border-color: var(--danger) !important; background: var(--danger-soft) !important; }
 @keyframes sp { to { transform: rotate(360deg); } }
 
-/* switch: name left, switch and On / Off right */
-.setting { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 6px 0; }
-.setting > label:first-child { flex: 1; min-width: 0; cursor: pointer; }
+/* switch: the switch is always on the left, the name on the right */
+.setting { display: flex; align-items: center; gap: 12px; margin: 6px 0; }
+.setting > label:last-child { flex: 1; min-width: 0; cursor: pointer; }
 .switch { display: flex; min-height: 40px; align-items: center; gap: 10px; cursor: pointer; flex: none; }
 .switch input { appearance: none; -webkit-appearance: none; width: 40px; height: 24px; margin: 0; padding: 0; border: 1px solid var(--control); border-radius: var(--pill); background: var(--raised); position: relative; flex-shrink: 0; cursor: pointer; transition: background var(--fast) var(--ease); }
 .switch input::before { content: ""; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--muted); transition: transform var(--fast) var(--ease), background var(--fast) var(--ease); }
 .switch input:checked { background: var(--action); border-color: var(--accent); }
 .switch input:checked::before { transform: translateX(16px); background: var(--text); }
-.switch span { font-size: 12px; color: var(--muted); min-width: 24px; }
-.switch span::after { content: "Off"; }
-.switch input:checked + span::after { content: "On"; }
-html[lang=pt] .switch span { min-width: 80px; }
-html[lang=pt] .switch span::after { content: "Desligado"; }
-html[lang=pt] .switch input:checked + span::after { content: "Ligado"; }
 
 /* header: one row */
 .top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 14px; margin-bottom: 10px; }
@@ -73,6 +67,7 @@ html[lang=pt] .switch input:checked + span::after { content: "Ligado"; }
 .chip.y { color: var(--warn); border-color: var(--warn-line); background: var(--warn-soft); }
 .chip.r { color: var(--danger); border-color: var(--danger-line); background: var(--danger-soft); }
 .chip.plain::before { display: none; }
+.ver { display: inline-flex; align-items: center; min-height: 24px; padding: 2px 8px; border: 1px solid var(--border); border-radius: var(--pill); font-size: 12px; font-weight: 600; line-height: 1.35; color: var(--muted); white-space: nowrap; }
 
 /* segmented views and filter chips */
 .seg { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); }
@@ -83,7 +78,7 @@ html[lang=pt] .switch input:checked + span::after { content: "Ligado"; }
 .seg.tabs { padding: 0; background: none; border: 0; gap: 8px; }
 .seg.tabs button { flex: none; border: 1px solid var(--control); background: var(--raised); color: var(--text); border-radius: var(--pill); padding: 0 12px; font-size: 12px; font-weight: 400; }
 .seg.tabs button.on, .seg.tabs button.on:hover:not(:disabled) { color: var(--accent); background: var(--accent-soft); border-color: var(--accent-line); }
-.dtabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 12px; overflow: auto hidden; }
+.dtabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 12px; flex-wrap: wrap; }
 .dtabs button { flex: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--muted); margin-bottom: -1px; }
 .dtabs button:focus-visible { outline-offset: -2px; }
 .dtabs button:hover:not(:disabled) { color: var(--text); background: transparent; }
@@ -93,6 +88,23 @@ html[lang=pt] .switch input:checked + span::after { content: "Ligado"; }
 .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: stretch; }
 .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-surface); padding: 14px 18px; min-width: 0; }
 .panel.full { grid-column: 1 / -1; }
+/* Settings: one panel, two columns of themes under small headings (no frames), one Save at the end */
+.setgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px 28px; }
+.setcol { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+.setgroup { min-width: 0; }
+.setgroup > h4 { margin: 0 0 6px; font-size: 14px; }
+.inl { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; }
+.inl > div { min-width: 0; }
+.inl > .grow { flex: 1 1 11rem; }
+.inl select, .inl input[type=time] { width: 100%; margin-bottom: 0; }
+.inl .lab { margin-top: 6px; }
+.inl .seg { margin: 0; }
+.inl > button, .inl .dur { margin-bottom: 0; }
+.inl .setting { margin: 0 0 6px; }
+.setfoot { display: flex; flex-direction: column; gap: 8px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); }
+.setfoot > button { width: 100%; }
+/* System: two columns; the senders and the Advanced cards take the full width */
+.cols.sys { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .panel > h3 { display: flex; align-items: center; gap: 10px; font-size: 16px; margin: 0 0 10px; }
 .section-icon { width: 22px; height: 22px; flex: none; fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .hint, .msg { color: var(--muted); font-size: 12px; line-height: 1.5; }
@@ -106,24 +118,55 @@ html[lang=pt] .switch input:checked + span::after { content: "Ligado"; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .grid2 > * { min-width: 0; }
 .dur { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; }
-.dur b { color: var(--text); min-width: 48px; text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; }
+.dur .unit { color: var(--muted); flex: none; font-variant-numeric: tabular-nums; }
+/* the numbers stay compact and the unit sits beside them */
+.dur input[type=number], .dur input[type=text] { flex: none; width: 9rem; min-width: 0; margin-bottom: 0; font-size: 14px; }
+/* Advanced: the two switches and the sound delay on one line, stacked when narrow */
+.advrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-top: 6px; }
+.advrow .setting { flex: 1 1 auto; margin: 0; }
+.advrow .dur { flex: 1 1 220px; min-width: 0; }
+.advrow .dur .lab { flex: 0 1 auto; min-width: 0; margin: 0; }
+/* backup: export, copy, import and reset on one line, wrapping when narrow (never cut) */
+.bkrow { flex-wrap: wrap; }
+.bkrow > button { flex: 0 1 auto; min-width: 0; white-space: nowrap; }
+.advfoot { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--border); font-size: 12px; color: var(--muted); }
+.advfoot a { white-space: nowrap; }
 details > summary { cursor: pointer; min-height: 40px; padding: 8px 0; color: var(--muted); }
 details > summary:hover, details[open] > summary { color: var(--text); }
-.exgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+#adv > summary, #try > summary, #srcd > summary { list-style: none; display: flex; align-items: center; gap: 10px; padding: 0; color: var(--text); }
+#adv > summary::-webkit-details-marker, #try > summary::-webkit-details-marker, #srcd > summary::-webkit-details-marker { display: none; }
+#adv > summary h3, #try > summary h3, #srcd > summary h3 { display: flex; align-items: center; gap: 10px; font-size: 16px; margin: 0; flex: 1; min-width: 0; }
+#adv > summary::after, #try > summary::after, #srcd > summary::after { content: ""; width: 0; height: 0; margin-left: auto; flex: none; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 6px solid var(--muted); transition: transform var(--fast) var(--ease); }
+#adv[open] > summary::after, #try[open] > summary::after, #srcd[open] > summary::after { transform: rotate(180deg); }
+/* the eight examples fit on one line: they shrink before they wrap, and they wrap instead of being cut */
+.exgrid { display: flex; flex-wrap: wrap; gap: 6px; }
+.exgrid button { flex: 1 1 auto; min-width: 0; max-width: 14rem; padding: 4px 8px; font-size: clamp(11px, 1.1vw, 14px); line-height: 1.2; white-space: nowrap; text-align: center; }
 .exgrid button.on { color: var(--accent); background: var(--accent-soft); border-color: var(--accent); }
+.tryrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
+.tryrow button { flex: 0 1 auto; min-width: 0; padding: 4px 10px; font-size: clamp(11px, 1.1vw, 14px); line-height: 1.2; white-space: nowrap; }
 .res { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 10px; font-size: 12px; }
 .res:empty { display: none; }
 
 /* lists */
 .lst li { display: flex; gap: 12px; align-items: center; border-bottom: 1px solid var(--border); }
 .lst li:last-child { border: 0; }
-.rowbtn { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; text-align: left; border: 0; border-radius: 0; background: none; padding: 10px 0; }
+.rowbtn { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; text-align: left; border: 0; border-radius: 0; background: none; padding: 10px 0; cursor: pointer; }
 .rowbtn:hover:not(:disabled) { background: var(--raised); }
+/* a chevron on the right of every sender row: it opens the details (drawer) */
+.rowbtn::after { content: ""; flex: none; width: 0; height: 0; margin-left: 2px; border-left: 5px solid var(--muted); border-top: 5px solid transparent; border-bottom: 5px solid transparent; transition: border-color var(--fast) var(--ease); }
+.rowbtn:hover::after { border-left-color: var(--accent); }
 .rowbtn > .rt { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .rt small { display: block; color: var(--muted); font-size: 12px; }
 .rt b { font-weight: 500; }
 .empty { color: var(--muted); text-align: center; padding: 20px; display: block !important; }
-.lst .switch { padding-right: 4px; }
+.lst .switch { padding-right: 0; }
+.lst.srcgrid li { gap: 8px; }
+/* System senders: full-width card, the senders in three columns (two on medium, one on narrow). No height or scroll of its own: the page scrolls, with no visible bar. */
+.srcpanel { display: flex; flex-direction: column; }
+.src-hint { display: flex; align-items: flex-start; gap: 8px; color: var(--text); }
+.src-hint::before { content: ""; flex: none; width: 0; height: 0; margin-top: 5px; border-left: 6px solid var(--accent); border-top: 5px solid transparent; border-bottom: 5px solid transparent; }
+.lst.srcgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 20px; align-content: start; }
+.lst.srcgrid > .empty { grid-column: 1 / -1; }
 .checks { display: flex; flex-wrap: nowrap; justify-content: space-between; align-items: center; gap: 8px; }
 .checks::before { content: "Status"; color: var(--muted); font-size: 12px; flex: none; }
 html[lang=pt] .checks::before { content: "Estado"; }
@@ -140,8 +183,8 @@ html[lang=pt] .checks::before { content: "Estado"; }
 .lhead, .lr { display: flex; align-items: center; gap: 0 8px; border-bottom: 1px solid var(--border); }
 .lhead { color: var(--muted); font-size: 12px; padding: 0 0 4px; }
 .lhead > div, .lrow { flex: 1; min-width: 0; display: grid; grid-template-columns: 1.75rem 5.5rem 8rem 6rem minmax(0, 1fr); gap: 10px; align-items: center; }
-.lhead > i, .lr .resend { flex: none; width: 5.5rem; }
-.lrow { text-align: left; border: 0; border-radius: 0; background: none; padding: 2px 0; min-height: 40px; }
+.lhead > i, .lr .resend { flex: none; width: 2.25rem; }
+.lrow { text-align: left; border: 0; border-radius: 0; background: none; padding: 1px 0; min-height: 34px; }
 .lrow:hover { background: var(--raised); }
 .lrow > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sdot { width: 11px; height: 11px; display: block; flex: none; border-radius: 50%; background: var(--control); }
@@ -149,8 +192,10 @@ html[lang=pt] .checks::before { content: "Estado"; }
 .sdot.y { background: var(--warn); border-radius: 2px; }
 .sdot.r { background: var(--danger); border-radius: 2px; transform: rotate(45deg); }
 .sdot.b { background: none; border: 2px solid var(--accent); }
-.lr .resend { min-height: 40px; padding: 0 10px; }
+.lr { padding: 2px 0; }
+.lr .resend { min-height: 32px; height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 .bar { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 8px; }
+.bar #refresh { min-height: 32px; padding: 0 12px; }
 .bar .tabs { flex: 1; min-width: 0; }
 .url { display: block; margin: 2px 0 6px; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; user-select: all; }
 .links li { padding: 8px 0; border-bottom: 1px solid var(--border); display: block; }
@@ -171,7 +216,10 @@ html[lang=pt] .checks::before { content: "Estado"; }
 .dl dd { margin: 0; overflow-wrap: anywhere; }
 .cat { border-top: 1px solid var(--border); padding-top: 8px; margin-top: 8px; }
 
-@media (max-width: 1000px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+@media (min-width: 901px) { .lst.srcgrid > li:nth-last-child(-n+3) { border-bottom: 0; } }
+@media (min-width: 761px) and (max-width: 900px) { .lst.srcgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .lst.srcgrid > li:nth-last-child(-n+2) { border-bottom: 0; } }
+@media (max-width: 760px) { .lst.srcgrid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1000px) { .cols, .cols.sys, .setgrid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 620px) {
   .app { padding: 12px 10px 32px; }
   .panel { padding: 12px; }
@@ -180,13 +228,15 @@ html[lang=pt] .checks::before { content: "Estado"; }
   .lang { order: 1; }
   .sub { order: 2; flex-basis: 100%; justify-content: flex-start; margin: 0; }
   .grid2 { grid-template-columns: 1fr; }
+  .advrow { flex-direction: column; align-items: stretch; }
+  .advrow .dur { flex: 0 0 auto; }
   .dl { grid-template-columns: 1fr; }
   .checks { flex-wrap: wrap; }
   .lst .lhead { display: none; }
   .lrow { grid-template-columns: 1.5rem auto minmax(0, 1fr); gap: 2px 8px; }
   .lrow > span:nth-child(4), .lrow > span:nth-child(5) { grid-column: 1 / -1; }
   .lrow > span:nth-child(5) { white-space: normal; }
-  .lhead > i, .lr .resend { width: 4.5rem; }
+  .lhead > i, .lr .resend { width: 2.25rem; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 @media (forced-colors: active) { .switch input { appearance: auto; -webkit-appearance: auto; } .switch input::before { display: none; } }
@@ -198,6 +248,7 @@ html[lang=pt] .checks::before { content: "Estado"; }
     <div class="brand">
       <div class="logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7"/><path d="M10 19a2 2 0 0 0 4 0"/></svg></div>
       <div><h1 data-t="title">Notification Center</h1><p class="lead" data-t="lead"></p></div>
+      <span class="ver" id="ver"></span>
     </div>
     <div class="sub" id="chips" role="status"></div>
     <div class="seg lang" role="group" aria-label="Language / Idioma"><button type="button" id="l-en">EN</button><button type="button" id="l-pt">PT</button></div>
@@ -205,16 +256,12 @@ html[lang=pt] .checks::before { content: "Estado"; }
 
   <nav class="dtabs" role="tablist" id="tabs">
     <button type="button" role="tab" class="on" aria-selected="true" data-pane="p-send" data-t="tab_send"></button>
-    <button type="button" role="tab" aria-selected="false" tabindex="-1" data-pane="p-src" data-t="tab_src"></button>
     <button type="button" role="tab" aria-selected="false" tabindex="-1" data-pane="p-set" data-t="tab_set"></button>
     <button type="button" role="tab" aria-selected="false" tabindex="-1" data-pane="p-sys" data-t="tab_sys"></button>
   </nav>
 
   <!-- 1. Notices: is everything working, log -->
   <main class="wide" id="p-send">
-    <section class="panel">
-      <ul class="checks" id="statuslist"></ul>
-    </section>
     <section class="panel" id="logcard">
       <h3 data-i="clock"><span data-t="log"></span></h3>
       <div class="bar"><div class="seg tabs" id="recfilter" role="group"></div><button type="button" class="ghost" id="refresh" data-t="refresh"></button></div>
@@ -223,115 +270,122 @@ html[lang=pt] .checks::before { content: "Estado"; }
     </section>
   </main>
 
-  <!-- 3. Senders -->
-  <main id="p-src" hidden>
+  <!-- 3. Settings: one panel, appearance and silence on the left, sound and behaviour on the right, one Save -->
+  <main class="wide" id="p-set" hidden>
     <section class="panel">
-      <h3 data-i="shield"><span data-t="tab_src"></span></h3>
-      <p class="hint" data-t="src_note"></p>
-      <ul class="lst" id="srclist"></ul>
-      <div class="msg" id="srcmsg"></div>
-    </section>
-  </main>
-
-  <!-- 3. Settings -->
-  <main class="cols" id="p-set" hidden>
-    <section class="panel">
-      <h3 data-i="shield"><span data-t="s_gen"></span></h3>
-      <div class="setting"><label for="q_on" id="q_on-n" data-t="q_on"></label><label class="switch"><input type="checkbox" role="switch" id="q_on" aria-labelledby="q_on-n"><span aria-hidden="true"></span></label></div>
-      <div class="grid2">
-        <div><label class="lab" for="q_from" data-t="q_from"></label><input type="time" id="q_from"></div>
-        <div><label class="lab" for="q_to" data-t="q_to"></label><input type="time" id="q_to"></div>
+      <h3 data-i="gear"><span data-t="tab_set"></span></h3>
+      <div class="setgrid">
+        <div class="setcol">
+          <div class="setgroup">
+            <h4 data-t="s_plain"></h4>
+            <p class="hint" data-t="plain_note"></p>
+            <span class="lab" id="def-n" data-t="f_how"></span>
+            <div class="seg" id="tdef" role="group" aria-labelledby="def-n"></div>
+            <div class="inl"><div><label class="lab" for="tdur" data-t="f_dur2"></label>
+            <div class="dur"><input type="number" id="tdur" min="1000" max="60000" step="1000" value="8000"><span class="unit">ms</span></div></div>
+            <div><span class="lab" id="pos-n" data-t="f_pos"></span>
+            <div class="seg" id="tpos" role="group" aria-labelledby="pos-n"><button type="button" data-pos="top" data-t="pos_top"></button><button type="button" data-pos="bottom" data-t="pos_bottom"></button></div></div></div>
+            <div class="msg" id="pmsg"></div>
+          </div>
+          <div class="setgroup">
+            <h4 data-t="s_gen"></h4>
+            <div class="setting"><label class="switch"><input type="checkbox" role="switch" id="q_on" aria-labelledby="q_on-n"></label><label for="q_on" id="q_on-n" data-t="q_on"></label></div>
+            <div class="inl">
+              <div><label class="lab" for="q_from" data-t="q_from"></label><input type="time" id="q_from"></div>
+              <div><label class="lab" for="q_to" data-t="q_to"></label><input type="time" id="q_to"></div>
+              <div class="grow"><label class="lab" for="q_allow" data-t="q_allow"></label><select id="q_allow"><option value="alert"></option><option value="warn"></option><option value="none"></option></select></div>
+            </div>
+            <p class="hint" data-t="q_note"></p>
+          </div>
+        </div>
+        <div class="setcol">
+          <div class="setgroup">
+            <h4 data-t="s_sound"></h4>
+            <label class="lab" for="tone" data-t="f_one"></label>
+            <div class="inl"><div class="grow"><select id="tone"></select></div><button type="button" id="listen" data-t="listen"></button></div>
+            <div class="msg" id="smsg"></div>
+          </div>
+          <div class="setgroup">
+            <h4 data-t="s_behaviour"></h4>
+            <div class="inl"><div><label class="lab" for="g_secs" data-t="g_secs"></label>
+            <div class="dur"><input type="text" id="g_secs" inputmode="numeric" maxlength="4"><span class="unit">s</span></div></div>
+            <div class="setting"><label class="switch"><input type="checkbox" role="switch" id="g_ok" aria-labelledby="g_ok-n"></label><label for="g_ok" id="g_ok-n" data-t="g_ok"></label></div></div>
+          </div>
+        </div>
       </div>
-      <label class="lab" for="q_allow" data-t="q_allow"></label>
-      <select id="q_allow"><option value="alert"></option><option value="warn"></option><option value="none"></option></select>
-      <p class="hint" data-t="q_note"></p>
-      <label class="lab" for="g_secs" data-t="g_secs"></label>
-      <input type="text" id="g_secs" inputmode="numeric" maxlength="4">
-      <div class="setting"><label for="g_ok" id="g_ok-n" data-t="g_ok"></label><label class="switch"><input type="checkbox" role="switch" id="g_ok" aria-labelledby="g_ok-n"><span aria-hidden="true"></span></label></div>
-      <div class="row"><button type="button" class="send" id="g_save" data-t="save"></button></div>
-      <div class="msg" id="gmsg"></div>
-    </section>
-    <section class="panel">
-      <h3 data-i="sound"><span data-t="s_sound"></span></h3>
-      <label class="lab" for="vol" data-t="f_vol_all"></label>
-      <div class="dur"><input type="range" id="vol" min="10" max="100" step="5" value="100"><b id="volv">100%</b></div>
-      <label class="lab" for="tone" data-t="f_one"></label>
-      <select id="tone"></select>
-      <div class="row"><button type="button" id="listen" data-t="listen"></button></div>
-      <div class="msg" id="smsg"></div>
-    </section>
-    <section class="panel full">
-      <h3 data-i="tv"><span data-t="s_plain"></span></h3>
-      <p class="hint" data-t="plain_note"></p>
-      <span class="lab" id="def-n" data-t="f_how"></span>
-      <div class="seg" id="tdef" role="group" aria-labelledby="def-n"></div>
-      <label class="lab" for="tdur" data-t="f_dur2"></label>
-      <div class="dur"><input type="range" id="tdur" min="1" max="60" value="8"><b id="tdurv">8 s</b></div>
-      <span class="lab" id="pos-n" data-t="f_pos"></span>
-      <div class="seg" id="tpos" role="group" aria-labelledby="pos-n"><button type="button" data-pos="top" data-t="pos_top"></button><button type="button" data-pos="bottom" data-t="pos_bottom"></button></div>
-      <div class="msg" id="pmsg"></div>
+      <div class="setfoot">
+        <button type="button" class="send" id="g_save" data-t="save"></button>
+        <div class="msg" id="gmsg"></div>
+      </div>
     </section>
   </main>
 
-  <!-- 4. System: backup, help and the tests (examples, own notice) -->
-  <main class="cols" id="p-sys" hidden>
-    <section class="panel">
-      <h3 data-i="code"><span data-t="backup"></span></h3>
-      <p class="hint" data-t="bk_note"></p>
-      <div class="row"><button type="button" id="b_export" data-t="b_export"></button><button type="button" class="ghost" id="b_copy" data-t="b_copy"></button><button type="button" id="b_import" data-t="b_import"></button></div>
-      <textarea id="bk" spellcheck="false" aria-label="JSON"></textarea>
-      <div class="msg" id="bmsg"></div>
-    </section>
-    <section class="panel">
-      <h3 data-i="flask"><span data-t="try"></span></h3>
-      <p class="hint" data-t="try_note"></p>
-      <div class="exgrid" id="exgrid" role="group"></div>
-      <div class="row"><button type="button" class="send" id="send" data-t="send"></button><button type="button" class="ghost" id="rmscene" data-t="rmscene"></button><button type="button" class="ghost" id="camtest" data-t="camtest"></button><button type="button" class="ghost" id="camtest0" data-t="camtest0"></button></div>
-      <div class="res" id="res" role="status"></div>
-      <details id="compose">
-        <summary data-t="compose"></summary>
-        <label class="lab" for="title" data-t="f_title"></label>
-        <input type="text" id="title" maxlength="40">
-        <label class="lab" for="message" data-t="f_msg"></label>
-        <input type="text" id="message" maxlength="200">
-        <span class="lab" id="lv-n" data-t="f_level"></span>
-        <div class="seg" id="levels" role="group" aria-labelledby="lv-n"></div>
-        <span class="lab" id="md-n" data-t="f_mode"></span>
-        <div class="seg" id="modes" role="group" aria-labelledby="md-n"></div>
-        <label class="lab" for="sound" data-t="f_sound"></label>
-        <select id="sound"></select>
-        <label class="lab" for="image" data-t="f_image"></label>
-        <input type="text" id="image" maxlength="290" placeholder="https://">
-        <label class="lab" for="secs" data-t="f_secs"></label>
-        <div class="dur"><input type="range" id="secs" min="1" max="60" value="8"><b id="secsv">8 s</b></div>
-        <div class="row"><button type="button" id="send2" data-t="send_mine"></button></div>
-        <div class="msg" id="cmsg"></div>
+  <!-- 4. System: senders on top, the tests, then Advanced (backup and reset, help) at the end -->
+  <main class="cols sys" id="p-sys" hidden>
+    <section class="panel full srcpanel">
+      <details id="srcd">
+        <summary><h3 data-i="shield"><span data-t="s_src"></span></h3></summary>
+        <p class="hint src-hint" data-t="src_note"></p>
+        <ul class="lst srcgrid" id="srclist"></ul>
+        <div class="msg" id="srcmsg"></div>
       </details>
     </section>
     <section class="panel full">
-      <details>
-        <summary data-t="adv"></summary>
+      <details id="try">
+        <summary>
+          <h3 data-i="flask"><span data-t="try"></span></h3>
+        </summary>
+        <p class="hint" data-t="try_note"></p>
+        <div class="exgrid" id="exgrid" role="group"></div>
+        <div class="tryrow"><button type="button" class="ghost" id="camtest" data-t="camtest"></button><button type="button" class="ghost" id="camtest0" data-t="camtest0"></button><button type="button" class="ghost" id="rmscene" data-t="rmscene" title="" aria-label=""></button></div>
+        <div class="res" id="res" role="status"></div>
+        <details id="compose">
+          <summary data-t="compose"></summary>
+          <label class="lab" for="title" data-t="f_title"></label>
+          <input type="text" id="title" maxlength="40">
+          <label class="lab" for="message" data-t="f_msg"></label>
+          <input type="text" id="message" maxlength="200">
+          <span class="lab" id="lv-n" data-t="f_level"></span>
+          <div class="seg" id="levels" role="group" aria-labelledby="lv-n"></div>
+          <span class="lab" id="md-n" data-t="f_mode"></span>
+          <div class="seg" id="modes" role="group" aria-labelledby="md-n"></div>
+          <label class="lab" for="sound" data-t="f_sound"></label>
+          <select id="sound"></select>
+          <label class="lab" for="image" data-t="f_image"></label>
+          <input type="text" id="image" maxlength="290" placeholder="https://">
+          <label class="lab" for="secs" data-t="f_secs"></label>
+          <div class="dur"><input type="number" id="secs" min="1000" max="60000" step="1000" value="8000"><span class="unit">ms</span></div>
+          <div class="row"><button type="button" id="send2" data-t="send_mine"></button></div>
+          <div class="msg" id="cmsg"></div>
+        </details>
+      </details>
+    </section>
+    <section class="panel full">
+      <details id="adv">
+        <summary>
+          <h3 data-i="code"><span data-t="adv"></span></h3>
+        </summary>
         <p class="hint" data-t="adv_note"></p>
-        <div class="setting"><label for="tbao" id="tbao-n" data-t="tbao"></label><label class="switch"><input type="checkbox" role="switch" id="tbao" aria-labelledby="tbao-n"><span aria-hidden="true"></span></label></div>
-        <div class="setting"><label for="tbim" id="tbim-n" data-t="tbim"></label><label class="switch"><input type="checkbox" role="switch" id="tbim" aria-labelledby="tbim-n"><span aria-hidden="true"></span></label></div>
-        <label class="lab" for="tdelay" data-t="f_delay"></label>
-        <div class="dur"><input type="range" id="tdelay" min="0" max="10000" step="100" value="3000"><b id="tdelayv">3000 ms</b></div>
+        <div class="advrow">
+          <div class="setting"><label class="switch"><input type="checkbox" role="switch" id="tbao" aria-labelledby="tbao-n"></label><label for="tbao" id="tbao-n" data-t="tbao"></label></div>
+          <div class="setting"><label class="switch"><input type="checkbox" role="switch" id="tbim" aria-labelledby="tbim-n"></label><label for="tbim" id="tbim-n" data-t="tbim"></label></div>
+          <div class="dur"><label class="lab" for="tdelay" data-t="f_delay"></label><input type="number" id="tdelay" min="0" max="10000" step="100" value="3000"><span class="unit">ms</span></div>
+        </div>
         <div class="msg" id="amsg"></div>
-      </details>
-      <div class="grid2">
-        <div>
-          <h4 data-t="reset_title"></h4>
-          <div class="row"><button type="button" class="danger" id="s_reset" data-t="b_reset"></button></div>
+        <div class="cat">
+          <h4 data-t="backup"></h4>
+          <p class="hint" data-t="bk_note"></p>
+          <div class="row bkrow"><button type="button" id="b_export" data-t="b_export"></button><button type="button" class="ghost" id="b_copy" data-t="b_copy"></button><button type="button" id="b_import" data-t="b_import"></button><button type="button" class="danger" id="s_reset" data-t="b_reset"></button></div>
           <div class="msg" id="rmsg"></div>
+          <textarea id="bk" spellcheck="false" aria-label="JSON"></textarea>
+          <div class="msg" id="bmsg"></div>
         </div>
-        <div>
-          <h4 data-t="help_title"></h4>
-          <ul class="links">
-            <li><a href="https://mclaudiopt.github.io/tv-notification-center/gerador.html" id="link-gen" target="_blank" rel="noopener noreferrer" data-t="gen_link"></a><small class="url">https://mclaudiopt.github.io/tv-notification-center/gerador.html</small></li>
-            <li><a href="https://github.com/mclaudiopt/tv-notification-center" id="link-doc" target="_blank" rel="noopener noreferrer" data-t="doc_link"></a><small class="url">https://github.com/mclaudiopt/tv-notification-center</small></li>
-          </ul>
+        <div class="advfoot">
+          <span data-t="help_title"></span>
+          <a href="https://mclaudiopt.github.io/tv-notification-center/gerador.html" id="link-gen" target="_blank" rel="noopener noreferrer" data-t="gen_link" title="https://mclaudiopt.github.io/tv-notification-center/gerador.html"></a>
+          <a href="https://github.com/mclaudiopt/tv-notification-center" id="link-doc" target="_blank" rel="noopener noreferrer" data-t="doc_link" title="https://github.com/mclaudiopt/tv-notification-center"></a>
         </div>
-      </div>
+      </details>
     </section>
   </main>
 </div>
@@ -351,9 +405,9 @@ html[lang=pt] .checks::before { content: "Estado"; }
   // [English, Portuguese]
   var T = {
     title: ["Notification Center", "Notification Center"], lead: ["Receives, sorts and shows the notices from your Shards.", "Recebe, ordena e mostra os avisos dos teus Shards."],
-    tab_send: ["Notices", "Avisos"], tab_src: ["Senders", "Emissores"], tab_set: ["Settings", "Definições"], tab_sys: ["System", "Sistema"],
-    try: ["Try it", "Experimentar"], try_note: ["Pick an example and press Send: it appears on the TV for real.", "Escolhe um exemplo e carrega em Enviar: aparece mesmo na TV."],
-    send: ["Send", "Enviar"], rmscene: ["Remove from screen", "Retirar do ecrã"], camtest: ["Camera video test", "Teste de vídeo da câmara"], camtest0: ["Camera video test (HD, with date and time)", "Teste de vídeo da câmara (HD, com data e hora)"], rmscene_ok: ["Removed from the screen.", "Retirado do ecrã."], ex_simple: ["Simple notice", "Aviso simples"], ex_urgent: ["Urgent notice", "Aviso urgente"], ex_image: ["With a picture", "Com imagem"], ex_sound: ["With a sound", "Com som"], ex_reminder: ["Reminder", "Lembrete"], ex_weather: ["Weather", "Tempo"],
+    tab_send: ["Notices", "Avisos"], tab_set: ["Settings", "Definições"], tab_sys: ["System", "Sistema"],
+    try: ["Try it", "Experimentar"], try_note: ["Tap an example: it appears on the TV for real.", "Carrega num exemplo: aparece mesmo na TV."],
+    rmscene: ["Turn off", "Desligar"], camtest: ["Camera video test", "Teste de vídeo da câmara"], camtest0: ["Camera video test (HD, with date and time)", "Teste de vídeo da câmara (HD, com data e hora)"], rmscene_ok: ["Turned off.", "Desligado."], ex_simple: ["Simple notice", "Aviso simples"], ex_urgent: ["Urgent notice", "Aviso urgente"], ex_image: ["With a picture", "Com imagem"], ex_sound: ["With a sound", "Com som"], ex_reminder: ["Reminder", "Lembrete"], ex_weather: ["Weather", "Tempo"],
     sc_corner: ["Scene: scoreboard", "Cena: marcador"], sc_bar: ["Scene: bar", "Cena: barra"], sc_panel: ["Scene: card", "Cena: cartão"], sc_minimal: ["Scene: minimal", "Cena: mínima"],
     x_hello: ["Hello", "Olá"], x_test: ["This is a test notice", "Isto é um aviso de teste"], x_urgent: ["Urgent test", "Teste urgente"], x_urgent_m: ["Heavy rain until 18:00 (made-up)", "Chuva forte até às 18:00 (inventado)"],
     x_img: ["Doorbell", "Campainha"], x_img_m: ["Someone is at the door (made-up picture)", "Está alguém à porta (imagem inventada)"], x_snd: ["Sound test", "Teste de som"], x_snd_m: ["A notice with a chime", "Um aviso com um toque"],
@@ -367,31 +421,28 @@ html[lang=pt] .checks::before { content: "Estado"; }
     d_id: ["Id", "Id"], d_src: ["Sender", "Emissor"], d_cat: ["Category", "Categoria"], d_mode: ["Look", "Aspeto"], d_status: ["Status", "Estado"], d_reason: ["Reason", "Razão"], d_time: ["Date and time", "Data e hora"], col_time: ["Time", "Hora"], d_level: ["Level", "Nível"], d_dur: ["Duration", "Duração"], d_icon: ["Icon", "Ícone"], d_snd: ["Sound and volume", "Som e volume"], d_prio: ["Priority", "Prioridade"], d_high: ["Urgent", "Urgente"], d_img: ["Picture", "Imagem"], d_img2: ["Picture 2", "Imagem 2"], d_wall: ["Wallpaper", "Fundo"], d_stamp: ["Source time", "Hora da fonte"], d_count: ["Repeats merged", "Repetições juntadas"],
     resend: ["Resend", "Reenviar"], resent: ["Sent again", "Enviado de novo"], close: ["Close", "Fechar"], cancel: ["Cancel", "Cancelar"], save: ["Save", "Guardar"], saved: ["Saved", "Guardado"],
     src_note: ["Switch a sender off to stop its notices. Open a row for its limits, key and categories.", "Desliga um emissor para deixar de receber os avisos dele. Abre uma linha para ver limites, chave e categorias."],
+    s_src: ["Senders", "Emissores"],
     src_none: ["No Shard has sent anything yet.", "Ainda nenhum Shard enviou avisos."], is_new: ["New", "Novo"], over: ["Over the limit", "Acima do limite"], no_cat: ["no categories yet", "ainda sem categorias"], now: ["now", "agora"], ago: ["", "há "],
     f_rate: ["Limit per minute (0 = none)", "Limite por minuto (0 = sem limite)"], f_key: ["Key", "Chave"], key_on: ["A key is set", "Tem chave"], key_off: ["No key", "Sem chave"], key_new: ["New key", "Nova chave"], key_clear: ["Remove key", "Remover chave"],
     key_once: ["Copy this key now, it is shown only once. Senders send it in the header X-NC-Key: ", "Copia esta chave agora, só aparece uma vez. Os emissores enviam-na no cabeçalho X-NC-Key: "],
     a_sound: ["Allow sound", "Permitir som"], a_mode: ["Allow mode", "Permitir modo"], a_urg: ["Allow urgent", "Permitir urgente"], cats: ["Values by category", "Valores por categoria"],
     cats_note: ["Empty means the Notification Center default.", "Vazio quer dizer a predefinição do Notification Center."], f_dur: ["Duration (s)", "Duração (s)"], f_vol: ["Volume (%)", "Volume (%)"], dflt: ["Default", "Predefinição"],
     forget: ["Forget sender", "Esquecer emissor"], q_forget: ["Forget {n}? Its settings are deleted. It can send again and will show as New.", "Esquecer {n}? As definições dele são apagadas. Pode voltar a enviar e aparece como Novo."],
-    s_gen: ["General", "Geral"], q_on: ["Quiet hours", "Horas de silêncio"], q_from: ["From", "De"], q_to: ["To", "Até"], q_allow: ["Still show", "Ainda mostrar"], qa_alert: ["alerts only", "só alertas"], qa_warn: ["warnings and alerts", "avisos e alertas"], qa_none: ["nothing", "nada"],
+    s_gen: ["Silence", "Sil\u00eancio"], q_on: ["Quiet hours", "Horas de silêncio"], q_from: ["From", "De"], q_to: ["To", "Até"], q_allow: ["Still show", "Ainda mostrar"], qa_alert: ["alerts only", "só alertas"], qa_warn: ["warnings and alerts", "avisos e alertas"], qa_none: ["nothing", "nada"],
     q_note: ["They apply to every Shard. A sender allowed to send urgent notices passes them.", "Valem para todos os Shards. Um emissor autorizado a enviar urgentes passa-as."],
     g_secs: ["Ignore repeats inside (s, 0 = off)", "Ignorar repetidas em (s, 0 = desligado)"], g_ok: ["Accept unknown senders", "Aceitar emissores desconhecidos"],
-    s_sound: ["Sound", "Som"], f_vol_all: ["Volume of every sound (%)", "Volume geral (%)"], f_one: ["Always the same sound", "Tocar sempre o mesmo som"], one_none: ["Each notice keeps its own", "Cada aviso fica com o seu"], listen: ["Listen", "Ouvir"],
+    s_behaviour: ["Behavior", "Comportamento"], s_sound: ["Sound", "Som"], f_one: ["Always the same sound", "Tocar sempre o mesmo som"], one_none: ["Each notice keeps its own", "Cada aviso fica com o seu"], listen: ["Listen", "Ouvir"],
     no_play: ["This Shard cannot play sounds (exec permission missing).", "Este Shard não pode tocar sons (falta a permissão exec)."],
-    s_plain: ["Simple notices (default)", "Avisos simples (por omissão)"], plain_note: ["For notices that name no look. Shards with their own layout ignore this.", "Para avisos que não indicam o aspeto. Os Shards com layout próprio ignoram isto."],
+    s_plain: ["Appearance", "Apar\u00eancia"], plain_note: ["For notices that name no look. Shards with their own layout ignore this.", "Para avisos que não indicam o aspeto. Os Shards com layout próprio ignoram isto."],
     f_how: ["How they appear", "Como aparecem"], f_dur2: ["How long they stay", "Quanto tempo ficam"], f_pos: ["Bar position", "Posição da barra"], pos_top: ["Top", "Em cima"], pos_bottom: ["Bottom", "Em baixo"],
-    st_ok: ["OK", "OK"], st_no: ["Missing", "Em falta"], st_check: ["Check", "Verificar"],
-    st_shard: ["Notification Center Shard", "Shard Notification Center"], st_app: ["Companion app", "App companheira"], st_appfix: ["Install the app with Apps2Samsung or TV-Store", "Instala a app com o Apps2Samsung ou o TV-Store"],
-    st_svc: ["Banner service", "Serviço de banners"], st_svcfix: ["Reinstall the app (version 0.2 or newer)", "Reinstala a app (versão 0.2 ou mais recente)"], st_ovl: ["Drawing on screen", "Desenho no ecrã"], st_ovlfix: ["Needs the exec permission", "Precisa da permissão exec"],
-    st_pair: ["Vetro pairing", "Emparelhamento do Vetro"], pr_on: ["On: other devices need a key", "Ligado: os outros dispositivos precisam de chave"], pr_off: ["Off: any device on the network can send", "Desligado: qualquer dispositivo da rede pode enviar"], pr_unknown: ["Could not tell", "Não consegui saber"],
-    st_src: ["Senders switched on", "Emissores ligados"], c_app: ["App", "App"], c_svc: ["Service", "Serviço"], c_ovl: ["Drawing", "Desenho"], c_pair_on: ["Pairing on", "Emparelhamento ligado"], c_pair_off: ["Pairing off", "Emparelhamento desligado"], c_quiet: ["Quiet hours", "Silêncio"],
+    c_quiet: ["Quiet hours", "Silêncio"],
     no_tv: ["No answer from the TV", "A TV não responde"], retry: ["Try again", "Tentar de novo"],
     backup: ["Maintenance and backup", "Manutenção e cópia de segurança"], bk_note: ["Export shows the setup as text to copy (no keys, no sounds). To move it to another TV, paste it here and import.", "Exportar mostra a configuração como texto para copiar (sem chaves nem sons). Para a levar para outra TV, cola-a aqui e importa."],
     b_export: ["Export", "Exportar"], b_copy: ["Copy", "Copiar"], b_import: ["Import", "Importar"], q_import: ["Import this setup? The settings are replaced; senders with the same name are replaced.", "Importar esta configuração? As definições são substituídas; os emissores com o mesmo nome também."],
     imp_ok: ["Imported", "Importado"], bad_json: ["That is not a setup file.", "Isso não é um ficheiro de configuração."], copied: ["Copied", "Copiado"], copy_fail: ["Copy is not available here", "Copiar não está disponível aqui"],
-    adv: ["Advanced", "Avançado"], adv_note: ["For TVs where the Samsung banner does not show. Leave as it is otherwise.", "Para TVs onde o banner da Samsung não aparece. Caso contrário, deixa como está."],
+    adv: ["Advanced", "Avan\u00e7ado"], adv_note: ["For TVs where the Samsung banner does not show. Leave as it is otherwise.", "Para TVs onde o banner da Samsung não aparece. Caso contrário, deixa como está."],
     tbao: ["Show banners as a bar", "Mostrar banners como barra"], tbim: ["Show a banner with a picture as a bar", "Mostrar como barra um banner com imagem"], f_delay: ["Banner sound delay (ms)", "Atraso do som do banner (ms)"],
-    reset_title: ["Factory reset", "Valores de fábrica"], b_reset: ["Reset to factory values", "Repor valores de fábrica"], q_reset: ["Reset all settings to factory values? Senders, webhooks, sounds and wallpapers are kept.", "Repor todas as definições de fábrica? Os emissores, webhooks, sons e wallpapers ficam."], reset_done: ["Settings reset", "Definições repostas"],
+    b_reset: ["Reset default values", "Repor default values"], q_reset: ["Reset all settings to the default values? Senders, webhooks, sounds and wallpapers are kept.", "Repor todas as defini\u00e7\u00f5es para os default values? Os emissores, webhooks, sons e wallpapers ficam."], reset_done: ["Settings reset", "Defini\u00e7\u00f5es repostas"],
     help_title: ["Help", "Ajuda"], gen_link: ["Open the request generator", "Abrir o gerador de pedidos"], doc_link: ["Open the documentation", "Abrir a documentação"],
   };
   var L = "en", S = null, ST = null, SRC = {}, SEEN = {}, REC = [], SND = [], SNDOK = null, EXS = [], exSel = 0, recF = "all", ONE = "", lastRes = null;
@@ -402,7 +453,8 @@ html[lang=pt] .checks::before { content: "Estado"; }
     shield: '<path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/>',
     clock: '<path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5M3.5 3.8v4.7h4.7M12 7.5V12l3 2"/>',
     flask: '<path d="M9 3h6M10 3v6l-5.2 9.1A2 2 0 0 0 6.5 21h11a2 2 0 0 0 1.7-2.9L14 9V3"/><path d="M7.4 15h9.2"/>',
-    code: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>'
+    code: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',
+    gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>'
   };
   function tr(k) { var v = T[k]; return v ? v[L === "pt" ? 1 : 0] : k; }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
@@ -428,7 +480,7 @@ html[lang=pt] .checks::before { content: "Estado"; }
     Array.prototype.forEach.call(box.children, function (b) { b.addEventListener("click", function () { fn(this.getAttribute("data-v")); }); if (had !== null && b.getAttribute("data-v") === had) { b.focus(); } });
   }
   function sw(id, label, on, key) {
-    return '<div class="setting"><label for="' + id + '" id="' + id + '-n">' + esc(label) + '</label><label class="switch"><input type="checkbox" role="switch" id="' + id + '" data-k="' + key + '" aria-labelledby="' + id + '-n"' + (on ? " checked" : "") + '><span aria-hidden="true"></span></label></div>';
+    return '<div class="setting"><label class="switch"><input type="checkbox" role="switch" id="' + id + '" data-k="' + key + '" aria-labelledby="' + id + '-n"' + (on ? " checked" : "") + '></label><label for="' + id + '" id="' + id + '-n">' + esc(label) + '</label></div>';
   }
   function chip(cls, t) { return '<span class="chip ' + cls + '">' + esc(t) + "</span>"; }
   var BAD = { failed: 1, rejected: 1, dropped: 1 }, HELD = { suppressed: 1, merged: 1 };
@@ -476,11 +528,12 @@ html[lang=pt] .checks::before { content: "Estado"; }
     document.documentElement.lang = L;
     var els = document.querySelectorAll("[data-t]"), i;
     for (i = 0; i < els.length; i++) { els[i].textContent = tr(els[i].getAttribute("data-t")); }
+    $("rmscene").setAttribute("title", tr("rmscene")); $("rmscene").setAttribute("aria-label", tr("rmscene"));
     $("l-en").className = L === "en" ? "on" : ""; $("l-pt").className = L === "pt" ? "on" : "";
     $("l-en").setAttribute("aria-pressed", L === "en"); $("l-pt").setAttribute("aria-pressed", L === "pt");
     Array.prototype.forEach.call($("q_allow").options, function (o) { o.textContent = tr("qa_" + o.value); });
     $("title").placeholder = L === "pt" ? "ex.: Forno" : "e.g. Oven"; $("message").placeholder = L === "pt" ? "ex.: O jantar está pronto" : "e.g. Dinner is ready";
-    paintCompose(); paintEx(); paintLog(); paintSources(); paintSound(); paintPlain(); paintState(); paintChips(); paintRes();
+    paintCompose(); paintEx(); paintLog(); paintSources(); paintSound(); paintPlain(); paintChips(); paintRes();
   }
   var icons = document.querySelectorAll("[data-i]"), ii;
   for (ii = 0; ii < icons.length; ii++) { icons[ii].insertAdjacentHTML("afterbegin", '<svg class="section-icon" viewBox="0 0 24 24" aria-hidden="true">' + ICONS[icons[ii].getAttribute("data-i")] + "</svg>"); }
@@ -493,7 +546,7 @@ html[lang=pt] .checks::before { content: "Estado"; }
   function show(pane) {
     var j, sel;
     for (j = 0; j < tb.length; j++) { sel = tb[j].getAttribute("data-pane") === pane; tb[j].className = sel ? "on" : ""; tb[j].setAttribute("aria-selected", sel); tb[j].tabIndex = sel ? 0 : -1; $(tb[j].getAttribute("data-pane")).hidden = !sel; }
-    if (pane === "p-send") { loadRecent(); loadStatus(); } else if (pane === "p-src") { loadSources(); loadRecent(); } else if (pane === "p-sys") { loadStatus(); loadSounds(); }
+    if (pane === "p-send") { loadRecent(); loadStatus(); } else if (pane === "p-sys") { loadStatus(); loadSounds(); loadSources(); loadRecent(); }
   }
   Array.prototype.forEach.call(tb, function (b, i) {
     b.addEventListener("click", function () { show(this.getAttribute("data-pane")); });
@@ -524,7 +577,15 @@ html[lang=pt] .checks::before { content: "Estado"; }
     var list = exBase();
     if (exSel >= list.length) { exSel = 0; }
     $("exgrid").innerHTML = list.map(function (x, i) { return '<button type="button" class="' + (i === exSel ? "on" : "") + '" aria-pressed="' + (i === exSel) + '" data-i="' + i + '">' + esc(x.label || tr(x.id)) + "</button>"; }).join("");
-    Array.prototype.forEach.call($("exgrid").children, function (b) { b.addEventListener("click", function () { exSel = parseInt(this.getAttribute("data-i"), 10); paintEx(); $("exgrid").children[exSel].focus(); }); });
+    Array.prototype.forEach.call($("exgrid").children, function (b) { b.addEventListener("click", function () {
+      var i = parseInt(this.getAttribute("data-i"), 10);
+      if (!(i >= 0 && i < list.length)) { return; }
+      exSel = i;
+      paintEx();
+      var btn = $("exgrid").children[exSel];
+      if (btn) { btn.focus(); }
+      sendNotice(btn, JSON.parse(JSON.stringify(list[exSel].body))).catch(function () {});
+    }); });
     $("exgrid").setAttribute("aria-label", tr("try"));
   }
   function paintCompose() {
@@ -534,7 +595,6 @@ html[lang=pt] .checks::before { content: "Estado"; }
     $("sound").innerHTML = '<option value="">' + esc(tr("no_sound")) + "</option>" + SND.map(function (n) { return '<option value="' + esc(n) + '">' + esc(n) + "</option>"; }).join("");
     $("sound").value = cur;
   }
-  $("secs").addEventListener("input", function () { $("secsv").textContent = this.value + " s"; });
   function outcome(r) {
     var e = r.effective;
     return tr("o_" + (r.status || "queued")) + (r.reason ? ": " + r.reason : "") + (e && e.mode ? " (" + [e.mode, e.duration ? e.duration + " s" : ""].filter(Boolean).join(", ") + ")" : "");
@@ -550,9 +610,9 @@ html[lang=pt] .checks::before { content: "Estado"; }
   function sendNotice(btn, body) {
     body.group = false;
     $("res").innerHTML = '<span class="msg">' + esc(tr("sending")) + "</span>";
-    return act(btn, api("notify", body).then(function (r) {
+    return act(btn, api("notify-self", body).then(function (r) {
       lastRes = r; paintRes(); loadRecent();
-      if (body.scene) { clearTimeout(sceneT); sceneT = setTimeout(function () { api("dismiss", { source: body.source, replace: body.replace }).catch(function () {}); }, Math.max(20000, ((body.scene.hold || 0) + 1) * 1000)); }
+      if (body.scene) { clearTimeout(sceneT); sceneT = setTimeout(function () { api("dismiss-self", { source: body.source, replace: body.replace }).catch(function () {}); }, Math.max(20000, ((body.scene.hold || 0) + 1) * 1000)); }
       if (r.id && (r.status || "queued") === "queued") {
         setTimeout(function () { api("notify-status?id=" + encodeURIComponent(r.id)).then(function (s) { if (lastRes && lastRes.id === r.id && s.status) { lastRes.status = s.status; lastRes.reason = s.reason || lastRes.reason; paintRes(); loadRecent(); } }).catch(function () {}); }, 2500);
       }
@@ -560,7 +620,7 @@ html[lang=pt] .checks::before { content: "Estado"; }
   }
   $("rmscene").addEventListener("click", function () {
     clearTimeout(sceneT);
-    act(this, api("dismiss", { source: "nc-test" }).then(function () { $("res").innerHTML = '<span class="msg">' + esc(tr("rmscene_ok")) + "</span>"; }, function (e) { $("res").innerHTML = '<span class="err">' + esc(e.message) + "</span>"; })).catch(function () {});
+    act(this, api("dismiss-self", { source: "nc-test" }).then(function () { $("res").innerHTML = '<span class="msg">' + esc(tr("rmscene_ok")) + "</span>"; }, function (e) { $("res").innerHTML = '<span class="err">' + esc(e.message) + "</span>"; })).catch(function () {});
   });
   // The door camera (Shelly, RTSP) live in the bottom right corner for 30 s: the test of the `video` scene element, to repeat whenever wanted.
   $("camtest").addEventListener("click", function () {
@@ -570,11 +630,10 @@ html[lang=pt] .checks::before { content: "Estado"; }
   $("camtest0").addEventListener("click", function () {
     sendNotice(this, { message: "Camera video test HD", title: "Camera", source: "nc-test", category: "test", lane: "corner", replace: "cam-video", scene: { v: 1, area: { w: 480, h: 270, anchor: "br", margin: 40 }, hold: 30, els: [{ t: "video", x: 0, y: 0, w: 480, h: 270, src: "rtsp://192.168.1.23/stream/0" }, { t: "box", x: 0, y: 236, w: 480, h: 34, c: "000000" }, { t: "text", x: 12, y: 239, w: 456, h: 28, c: "ffffff", s: 24, v: "Camera · HD" }] } }).catch(function () {});
   });
-  $("send").addEventListener("click", function () { sendNotice(this, JSON.parse(JSON.stringify(exBase()[exSel].body))).catch(function () {}); });
   $("send2").addEventListener("click", function () {
     if (!$("message").value.trim()) { say("cmsg", tr("need_msg"), true); $("message").focus(); return; }
     say("cmsg", "");
-    var b = { title: $("title").value, message: $("message").value, level: LEVEL, mode: MODE, duration: parseInt($("secs").value, 10) || 8, sound: $("sound").value };
+    var b = { title: $("title").value, message: $("message").value, level: LEVEL, mode: MODE, duration: Math.round((parseInt($("secs").value, 10) || 8000) / 1000), sound: $("sound").value };
     if ($("image").value.trim()) { b.image = $("image").value.trim(); }
     sendNotice(this, b).catch(function () {});
   });
@@ -590,7 +649,7 @@ html[lang=pt] .checks::before { content: "Estado"; }
     seg("recfilter", FILTERS.map(function (f) { return [f, tr("f_" + f)]; }), recF, function (v) { recF = v; paintLog(); });
     $("recent").innerHTML = (list.length ? '<li class="lhead" aria-hidden="true"><div><span></span><span>' + esc(tr("col_time")) + "</span><span>" + esc(tr("d_src")) + "</span><span>" + esc(tr("d_cat")) + "</span><span>" + esc(tr("f_msg")) + "</span></div><i></i></li>" : "") + (list.length ? list.map(function (n, i) {
       var full = (n.title ? n.title + ": " : "") + n.message, why = tr("o_" + (n.status || "queued")) + (n.reason ? ": " + n.reason : "");
-      return '<li class="lr"><button type="button" class="lrow" data-i="' + i + '" title="' + esc(full) + '"><span><span class="sdot ' + stTone(n.status) + '" role="img" title="' + esc(why) + '" aria-label="' + esc(why) + '"></span></span><span>' + esc(stamp(n.at)) + "</span><span>" + esc(n.source || "") + "</span><span>" + esc(n.category || "") + '</span><span>' + (n.title ? "<b>" + esc(n.title) + "</b> " : "") + esc(n.message) + '</span></button><button type="button" class="ghost resend" data-i="' + i + '">' + esc(tr("resend")) + "</button></li>";
+      return '<li class="lr"><button type="button" class="lrow" data-i="' + i + '" title="' + esc(full) + '"><span><span class="sdot ' + stTone(n.status) + '" role="img" title="' + esc(why) + '" aria-label="' + esc(why) + '"></span></span><span>' + esc(stamp(n.at)) + "</span><span>" + esc(n.source || "") + "</span><span>" + esc(n.category || "") + '</span><span>' + (n.title ? "<b>" + esc(n.title) + "</b> " : "") + esc(n.message) + '</span></button><button type="button" class="ghost resend" data-i="' + i + '" title="' + esc(tr("resend")) + '" aria-label="' + esc(tr("resend")) + '"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.8-6.1"/><path d="M20 4v5h-5"/></svg></button></li>';
     }).join("") : '<li class="empty">' + esc(tr("log_none")) + "</li>");
     Array.prototype.forEach.call($("recent").querySelectorAll(".lrow"), function (x) { x.addEventListener("click", function () { entry(list[parseInt(this.getAttribute("data-i"), 10)], this); }); });
     Array.prototype.forEach.call($("recent").querySelectorAll(".resend"), function (x) { x.addEventListener("click", function () { var n = list[parseInt(this.getAttribute("data-i"), 10)]; act(this, api("notify", resendBody(n)).then(function (r) { toast(tr("resent") + ": " + outcome(r)); loadRecent(); }, function (e) { toast(e.message); throw e; })).catch(function () {}); }); });
@@ -621,9 +680,9 @@ html[lang=pt] .checks::before { content: "Estado"; }
     });
   }
 
-  // ---------- 2. Senders ----------
+  // ---------- 2. Senders (a column of System) ----------
   function loadSources() {
-    return api("profiles").then(function (d) { SRC = d.profiles || {}; SEEN = d.seen || {}; paintSources(); paintState(); }).catch(function (e) { say("srcmsg", e.message, true); });
+    return api("profiles").then(function (d) { SRC = d.profiles || {}; SEEN = d.seen || {}; paintSources(); }).catch(function (e) { say("srcmsg", e.message, true); });
   }
   function names() { return Object.keys(SRC).concat(Object.keys(SEEN).filter(function (n) { return !own.call(SRC, n); })).sort(); }
   function overLimit(n) { return REC.some(function (r) { return r.source === n && BAD[r.status] && /rate|limit/i.test(r.reason || ""); }); }
@@ -631,9 +690,8 @@ html[lang=pt] .checks::before { content: "Estado"; }
     var list = names(), fa = document.activeElement, fn = fa && $("srclist").contains(fa) ? fa.getAttribute("data-n") : null, fk = fa && fa.type === "checkbox" ? "input" : ".rowbtn";
     $("srclist").innerHTML = list.length ? list.map(function (n) {
       var p = own.call(SRC, n) ? SRC[n] : null, q = own.call(SEEN, n) ? SEEN[n] : { categories: [], at: 0 }, cats = q.categories && q.categories.length ? q.categories : p && p.categories ? Object.keys(p.categories) : [];
-      return '<li><button type="button" class="rowbtn" data-n="' + esc(n) + '"><span class="rt"><b>' + esc(n) + "</b><small>" + esc([cats.join(", ") || tr("no_cat"), ago(q.at)].filter(Boolean).join(" · ")) + "</small></span>" +
-        (own.call(SEEN, n) && q.opened !== true ? chip("y", tr("is_new")) : "") + (overLimit(n) ? chip("y", tr("over")) : "") + "</button>" +
-        '<label class="switch"><input type="checkbox" role="switch" aria-label="' + esc(n) + '" data-n="' + esc(n) + '"' + (!p || p.enabled !== false ? " checked" : "") + '><span aria-hidden="true"></span></label></li>';
+      return '<li><label class="switch"><input type="checkbox" role="switch" aria-label="' + esc(n) + '" data-n="' + esc(n) + '"' + (!p || p.enabled !== false ? " checked" : "") + '></label><button type="button" class="rowbtn" aria-haspopup="dialog" data-n="' + esc(n) + '"><span class="rt"><b>' + esc(n) + "</b><small>" + esc([cats.join(", ") || tr("no_cat"), ago(q.at)].filter(Boolean).join(" · ")) + "</small></span>" +
+        (own.call(SEEN, n) && q.opened !== true ? chip("y", tr("is_new")) : "") + (overLimit(n) ? chip("y", tr("over")) : "") + "</button></li>";
     }).join("") : '<li class="empty">' + esc(tr("src_none")) + "</li>";
     Array.prototype.forEach.call($("srclist").querySelectorAll("input[data-n]"), function (input) {
       input.addEventListener("change", function () {
@@ -648,7 +706,7 @@ html[lang=pt] .checks::before { content: "Estado"; }
     var p = own.call(SRC, n) ? SRC[n] : {}, q = own.call(SEEN, n) ? SEEN[n] : { categories: [] }, pc = p.categories || {}, cats = Object.keys(pc), html;
     (q.categories || []).forEach(function (c) { if (cats.indexOf(c) < 0) { cats.push(c); } });
     html = '<label class="lab" for="d_rate">' + esc(tr("f_rate")) + '</label><input type="text" id="d_rate" inputmode="numeric" maxlength="4" value="' + esc(p.rate || 0) + '">' +
-      '<span class="lab">' + esc(tr("f_key")) + '</span><div class="row"><span id="d_keyst">' + chip(p.hasKey ? "g" : "plain", tr(p.hasKey ? "key_on" : "key_off")) + '</span><button type="button" class="ghost" id="d_gen">' + esc(tr("key_new")) + '</button><button type="button" class="ghost" id="d_clr">' + esc(tr("key_clear")) + '</button></div><div class="msg" id="d_key"></div>' +
+      (p.hasKey ? '<span class="lab">' + esc(tr("f_key")) + '</span><div class="row"><span id="d_keyst">' + chip("g", tr("key_on")) + '</span><button type="button" class="ghost" id="d_clr">' + esc(tr("key_clear")) + '</button></div><div class="msg" id="d_key"></div>' : '') +
       sw("d_as", tr("a_sound"), p.allowSound !== false, "as") + sw("d_am", tr("a_mode"), p.allowMode !== false, "am") + sw("d_au", tr("a_urg"), p.allowUrgent !== false, "au") +
       "<h4>" + esc(tr("cats")) + '</h4><p class="hint">' + esc(tr("cats_note")) + "</p>" +
       cats.map(function (c, i) {
@@ -660,12 +718,9 @@ html[lang=pt] .checks::before { content: "Estado"; }
       '<div class="row"><button type="button" class="send" id="d_save">' + esc(tr("save")) + '</button><button type="button" class="danger" id="d_forget">' + esc(tr("forget")) + '</button></div><div class="msg" id="d_smsg"></div>';
     openDrawer(n, html, from);
     if (own.call(SEEN, n) && SEEN[n].opened !== true) { api("profiles", { source: n, opened: true }).then(function () { SEEN[n].opened = true; paintSources(); }).catch(function () {}); }
-    $("d_gen").addEventListener("click", function () {
-      act(this, api("profiles", { source: n, genKey: true }).then(function (r) { $("d_keyst").innerHTML = chip("g", tr("key_on")); $("d_key").className = "msg"; $("d_key").textContent = tr("key_once") + (r.key || ""); loadSources(); }, fail("d_key"))).catch(function () {});
-    });
-    $("d_clr").addEventListener("click", function () {
+    if ($("d_clr")) { $("d_clr").addEventListener("click", function () {
       act(this, api("profiles", { source: n, key: "" }).then(function () { $("d_keyst").innerHTML = chip("plain", tr("key_off")); say("d_key", tr("saved")); loadSources(); }, fail("d_key"))).catch(function () {});
-    });
+    }); }
     $("d_save").addEventListener("click", function () {
       var c = {};
       Array.prototype.forEach.call(document.querySelectorAll("#dbody .cat"), function (el) {
@@ -696,10 +751,10 @@ html[lang=pt] .checks::before { content: "Estado"; }
       ST = d.settings; var s = ST, q = s.quiet || {};
       $("q_on").checked = !!q.enabled; $("q_from").value = q.from || "22:00"; $("q_to").value = q.to || "07:00"; $("q_allow").value = q.allow || "alert";
       $("g_secs").value = s.groupSeconds; $("g_ok").checked = !s.strict; quietState();
-      $("vol").value = s.soundVolume; $("volv").textContent = s.soundVolume + "%"; ONE = s.oneSound || "";
+      ONE = s.oneSound || "";
       $("tbao").checked = s.bannerAsOverlay === true; $("tbim").checked = s.bannerImageAsBar === true;
-      $("tdelay").value = s.soundDelayMs; $("tdelayv").textContent = s.soundDelayMs + " ms";
-      $("tdur").value = s.overlayDuration || 8; $("tdurv").textContent = $("tdur").value + " s";
+      $("tdelay").value = s.soundDelayMs;
+      $("tdur").value = (s.overlayDuration || 8) * 1000;
       paintSound(); paintPlain(); paintChips();
     }).catch(function (e) { say("gmsg", e.message, true); });
   }
@@ -715,12 +770,10 @@ html[lang=pt] .checks::before { content: "Estado"; }
     $("tone").innerHTML = '<option value="">' + esc(tr("one_none")) + "</option>" + SND.map(function (n) { return '<option value="' + esc(n) + '">' + esc(n) + "</option>"; }).join("");
     $("tone").value = ONE;
   }
-  $("vol").addEventListener("input", function () { $("volv").textContent = this.value + "%"; });
-  $("vol").addEventListener("change", function () { put({ soundVolume: parseInt(this.value, 10) }, "smsg").catch(function () {}); });
   $("tone").addEventListener("change", function () { ONE = this.value; put({ oneSound: ONE }, "smsg").catch(function () {}); });
   $("listen").addEventListener("click", function () {
     if (SNDOK === false) { say("smsg", tr("no_play"), true); return; }
-    act(this, api("play", { sound: ONE || SND[0] || "chime", volume: parseInt($("vol").value, 10) }).then(function () { say("smsg", ""); }, fail("smsg"))).catch(function () {});
+    act(this, api("play", { sound: ONE || SND[0] || "chime" }).then(function () { say("smsg", ""); }, fail("smsg"))).catch(function () {});
   });
   function paintPlain() {
     var m = ST ? (ST.defaultMode === "overlay" ? "glass" : ST.defaultMode || "glass") : "glass", pos = ST && ST.overlayPosition || "bottom";
@@ -728,11 +781,9 @@ html[lang=pt] .checks::before { content: "Estado"; }
     Array.prototype.forEach.call($("tpos").children, function (b) { var on = b.getAttribute("data-pos") === pos; b.className = on ? "on" : ""; b.setAttribute("aria-pressed", on); });
   }
   Array.prototype.forEach.call($("tpos").children, function (b) { b.addEventListener("click", function () { put({ overlayPosition: this.getAttribute("data-pos") }, "pmsg").then(paintPlain).catch(function () {}); }); });
-  $("tdur").addEventListener("input", function () { $("tdurv").textContent = this.value + " s"; });
-  $("tdur").addEventListener("change", function () { put({ overlayDuration: parseInt(this.value, 10) }, "pmsg").catch(function () {}); });
+  $("tdur").addEventListener("change", function () { put({ overlayDuration: Math.round((parseInt(this.value, 10) || 8000) / 1000) }, "pmsg").catch(function () {}); });
   $("tbao").addEventListener("change", function () { put({ bannerAsOverlay: this.checked }, "amsg").catch(function () {}); });
   $("tbim").addEventListener("change", function () { put({ bannerImageAsBar: this.checked }, "amsg").catch(function () {}); });
-  $("tdelay").addEventListener("input", function () { $("tdelayv").textContent = this.value + " ms"; });
   $("tdelay").addEventListener("change", function () { put({ soundDelayMs: parseInt(this.value, 10) }, "amsg").catch(function () {}); });
   function loadSounds() {
     return api("sounds").then(function (d) { SND = d.sounds || []; SNDOK = d.available; paintCompose(); paintSound(); }).catch(function () { /* the lists stay empty */ });
@@ -743,23 +794,15 @@ html[lang=pt] .checks::before { content: "Estado"; }
     var q = ST && ST.quiet, h = "";
     if (!S) { return; }
     if (q && q.enabled) { h += chip("y", tr("c_quiet") + " " + q.from + "–" + q.to); }
-    h += chip(S.app ? "g" : "r", tr("c_app") + (S.app && S.appVersion ? " " + S.appVersion : "")) + chip(S.service ? "g" : "r", tr("c_svc")) +
-      chip(S.overlay ? "g" : "y", tr("c_ovl")) + chip(S.pairing === "on" ? "g" : "y", tr(S.pairing === "on" ? "c_pair_on" : "c_pair_off"));
     $("chips").innerHTML = h;
   }
-  function paintState() {
-    if (!S) { return; }
-    function check(ok, label, name, extra) {
-      var tone = ok === true ? "g" : ok === false ? "r" : "y", word = tr(ok === true ? "st_ok" : ok === false ? "st_no" : "st_check"), tip = name + " — " + word + (extra ? " · " + extra : "");
-      return '<li title="' + esc(tip) + '"><span class="ci ' + tone + '" role="img" aria-label="' + esc(tip) + '"></span><span class="cl">' + esc(label) + "</span></li>";
-    }
-    var all = names(), on = all.filter(function (n) { return !own.call(SRC, n) || SRC[n].enabled !== false; }).length;
-    $("statuslist").innerHTML = check(true, "Shard", tr("st_shard"), "v" + S.version) + check(S.app, tr("c_app"), tr("st_app"), S.app ? "v" + S.appVersion : tr("st_appfix")) + check(S.service, tr("c_svc"), tr("st_svc"), S.service ? "" : tr("st_svcfix")) +
-      check(S.overlay ? true : null, tr("c_ovl"), tr("st_ovl"), S.overlay ? "" : tr("st_ovlfix")) + check(S.pairing === "on" ? true : null, (L === "pt" ? "Emparelhamento" : "Pairing"), tr("st_pair"), tr("pr_" + S.pairing)) + check(all.length ? true : null, (L === "pt" ? "Emissores" : "Senders") + " " + on + "/" + all.length, tr("st_src"), on + " / " + all.length);
-  }
   function loadStatus() {
-    return Promise.all([api("status"), api("settings").then(function (d) { ST = d.settings; }).catch(function () {}), loadSources()]).then(function (r) { S = r[0]; paintChips(); paintState(); }).catch(function (e) {
-      $("statuslist").innerHTML = '<li class="empty">' + esc(e.message) + "</li>";
+    return Promise.all([api("status"), api("settings").then(function (d) { ST = d.settings; }).catch(function () {}), loadSources()]).then(function (r) {
+      S = r[0];
+      var v = S && (S.version || (S.manifest && S.manifest.version)) || "";
+      $("ver").textContent = v ? "v" + v : "";
+      paintChips();
+    }).catch(function (e) {
       $("chips").innerHTML = chip("r", tr("no_tv")) + '<button type="button" class="ghost" id="retry">' + esc(tr("retry")) + "</button>";
       $("retry").addEventListener("click", function () { location.reload(); });
     });

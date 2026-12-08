@@ -242,7 +242,7 @@ test('lanes keep time: the next scene waits for the one on screen, then takes th
 test('the shipped helper reads every scene the hub can send (same rules as scene.js)', {skip: !(() => { try { return cp.spawnSync('dotnet', ['--version']).status === 0; } catch (e) { return false; } })() && 'no dotnet here'}, () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nc-helper-'));
     fs.writeFileSync(path.join(dir, 'ncoverlay.dll'), zlib.gunzipSync(Buffer.from(fs.readFileSync(path.join(folder, 'overlay', 'ncoverlay.dll.b64'), 'ascii'), 'base64')));
-    fs.writeFileSync(path.join(dir, 'ncoverlay.runtimeconfig.json'), '{"runtimeOptions":{"tfm":"netcoreapp3.1","framework":{"name":"Microsoft.NETCore.App","version":"3.1.0"}}}');
+    fs.writeFileSync(path.join(dir, 'ncoverlay.runtimeconfig.json'), '{"runtimeOptions":{"tfm":"netcoreapp3.1","rollForward":"Major","framework":{"name":"Microsoft.NETCore.App","version":"3.1.0"}}}');
     const run = (lanes, extra) => {
         fs.writeFileSync(path.join(dir, 'job.json'), JSON.stringify({cmd: 'show', seconds: 600, lanes}) + '\n');
         const r = cp.spawnSync('dotnet', [path.join(dir, 'ncoverlay.dll'), '--check', path.join(dir, 'job.json')].concat(extra || []), {encoding: 'utf8'});

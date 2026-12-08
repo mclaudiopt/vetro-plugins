@@ -124,7 +124,7 @@ test('a new video scene does not take the answer of an older one for its own', (
 test('the shipped helper reads the video element with the same rules as scene.js', {skip: !(() => { try { return cp.spawnSync('dotnet', ['--version']).status === 0; } catch (e) { return false; } })() && 'no dotnet here'}, () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nc-vhelper-'));
     fs.writeFileSync(path.join(dir, 'ncoverlay.dll'), zlib.gunzipSync(Buffer.from(fs.readFileSync(path.join(folder, 'overlay', 'ncoverlay.dll.b64'), 'ascii'), 'base64')));
-    fs.writeFileSync(path.join(dir, 'ncoverlay.runtimeconfig.json'), '{"runtimeOptions":{"tfm":"netcoreapp3.1","framework":{"name":"Microsoft.NETCore.App","version":"3.1.0"}}}');
+    fs.writeFileSync(path.join(dir, 'ncoverlay.runtimeconfig.json'), '{"runtimeOptions":{"tfm":"netcoreapp3.1","rollForward":"Major","framework":{"name":"Microsoft.NETCore.App","version":"3.1.0"}}}');
     const run = (lanes, args) => {
         fs.writeFileSync(path.join(dir, 'job.json'), JSON.stringify({cmd: 'show', seconds: 600, lanes}) + '\n');
         const r = cp.spawnSync('dotnet', [path.join(dir, 'ncoverlay.dll'), args ? args[0] : '--check', path.join(dir, 'job.json')].concat(args ? args.slice(1) : []), {encoding: 'utf8'});

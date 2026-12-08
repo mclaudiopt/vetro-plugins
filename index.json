@@ -3,6 +3,19 @@
   "version": 1,
   "plugins": [
     {
+      "id": "arc-fix",
+      "name": "ARC receiver fix",
+      "version": "0.1.0",
+      "author": "thalesv6",
+      "description": "Resets legacy HDMI ARC receivers stuck in \"Decoder Off\" when a movie starts Dolby Digital or DD+.",
+      "permissions": [
+        "exec"
+      ],
+      "url": "dist/arc-fix-0.1.0.vplugin",
+      "sha256": "23d709c961f134e4f5d940fdbf55b98da211b11b195dfdd0cf1625cd4bad46a9",
+      "size": 36373
+    },
+    {
       "id": "art-sql",
       "name": "Art SQL API",
       "version": "0.1.1",
@@ -42,17 +55,45 @@
       "size": 65608
     },
     {
-      "id": "nordvpn",
-      "name": "NordVPN",
-      "version": "1.0.0",
-      "author": "piecifra",
-      "description": "NordVPN (NordLynx/WireGuard) on the TV: country, kill switch, reconnect. Talks to api.nordvpn.com, NordVPN servers and GitHub (its binary).",
+      "id": "home-assistant",
+      "name": "Home Assistant",
+      "version": "0.1.1",
+      "author": "andrearicci93",
+      "description": "A Home Assistant card in Vetro's Control center for lights, switches, scenes and scripts. Talks only to the Home Assistant address you set (REST API).",
+      "permissions": [],
+      "url": "dist/home-assistant-0.1.1.vplugin",
+      "sha256": "0adb4e742b09d1e52de8c8a29a4f0fa47980bca0bab172a84710881f7ac5f08c",
+      "size": 38602,
+      "controlCenter": {
+        "label": "Home Assistant"
+      }
+    },
+    {
+      "id": "keyboard",
+      "name": "Keyboard & Remote",
+      "version": "1.2.0",
+      "author": "abdoghanem2011",
+      "description": "Text input, live hardware/Wayland screen preview, and full TV remote. Connects browser to TV port 8002 (WSS); streams via 127.0.0.1.",
       "permissions": [
         "exec"
       ],
-      "url": "dist/nordvpn-1.0.0.vplugin",
-      "sha256": "71ebdbc70c9070e0c4c658f43492151903c52f96d927a02b629b6c15654797aa",
-      "size": 62170
+      "url": "dist/keyboard-1.2.0.vplugin",
+      "sha256": "9397417506846cd19051f0517f5e7fc57a2a9c96768d356520c20249344731f5",
+      "size": 348673
+    },
+    {
+      "id": "match-alerts",
+      "name": "NEWS",
+      "version": "0.5.49",
+      "author": "mclaudiopt",
+      "description": "Sport (ESPN), weather (Open-Meteo), news (RSS/Google News) and civil-protection (IPMA/ANEPC) alerts on Samsung TVs via Notification Center.",
+      "permissions": [],
+      "url": "dist/match-alerts-0.5.49.vplugin",
+      "sha256": "c5a485a2be2685d9f86f541e9bb58da79a95ccd8107a53633ce3b202ab4d6665",
+      "size": 331281,
+      "controlCenter": {
+        "label": "NEWS"
+      }
     },
     {
       "id": "notification-center",
@@ -92,6 +133,20 @@
       "size": 19626
     },
     {
+      "id": "sonos-controller",
+      "name": "Sonos controller",
+      "version": "0.3.1",
+      "author": "genesai",
+      "description": "Remote volume and mute keys control Sonos via Vetro's MQTT rules, plus a Control center card for rooms. LAN only (port 1400, SSDP); reads Vetro's settings.",
+      "permissions": [],
+      "url": "dist/sonos-controller-0.3.1.vplugin",
+      "sha256": "b7c5e5f95b255630b17d17d768e9e3e2b94ce0246ba7316879d5686900c127b8",
+      "size": 170156,
+      "controlCenter": {
+        "label": "Sonos"
+      }
+    },
+    {
       "id": "ssh-server",
       "name": "SSH server",
       "version": "0.3.0",
@@ -103,6 +158,19 @@
       "url": "dist/ssh-server-0.3.0.vplugin",
       "sha256": "fa869b8ae63466a577b78b96fc4b11eee9a655c6ec4891ca7ac26db4cadd8da9",
       "size": 74678
+    },
+    {
+      "id": "tv-reboot",
+      "name": "TV reboot",
+      "version": "1.0.0",
+      "author": "genesai",
+      "description": "A button that restarts the TV. Runs systemctl reboot through the TV agent (needs the exec permission).",
+      "permissions": [
+        "exec"
+      ],
+      "url": "dist/tv-reboot-1.0.0.vplugin",
+      "sha256": "4677a4ef86416289465ae7eb80fd37478c12b130423c26ed2e530dbccc2853d9",
+      "size": 9105
     },
     {
       "id": "tv-uptime",
@@ -118,17 +186,43 @@
       "size": 2885
     },
     {
+      "id": "usb-ethernet",
+      "name": "USB Ethernet",
+      "version": "1.1.0",
+      "author": "andrearicci93",
+      "description": "Gives a USB Ethernet adapter (Realtek RTL8152/8153/8156 and branded ones) a driver and makes it the TV's wired connection after each restart. No network use.",
+      "permissions": [
+        "exec"
+      ],
+      "url": "dist/usb-ethernet-1.1.0.vplugin",
+      "sha256": "7563007c1d3a21a4579a73639f0776864d6f9affce3fcb2a81ff48634a91045c",
+      "size": 37774
+    },
+    {
+      "id": "vpn",
+      "name": "VPN",
+      "version": "1.1.1",
+      "author": "piecifra",
+      "description": "WireGuard VPN on the TV: NordVPN, or your own configs from any provider or server. Kill switch, split tunnel. Talks to api.nordvpn.com, your VPN and GitHub.",
+      "permissions": [
+        "exec"
+      ],
+      "url": "dist/vpn-1.1.1.vplugin",
+      "sha256": "e185e7c62f2b628fa2366de2b2e5b7307b78a4fb0d569824f6c77b4c0241ae5f",
+      "size": 141552
+    },
+    {
       "id": "youtube",
       "name": "Ad-free YouTube",
-      "version": "0.4.0",
+      "version": "0.4.4",
       "author": "andrearicci93",
       "description": "Samsung's own YouTube with ads blocked, Shorts hidden and sponsors skipped (TizenTube). Local proxy; fetches one pinned script from cdn.jsdelivr.net.",
       "permissions": [
         "exec"
       ],
-      "url": "dist/youtube-0.4.0.vplugin",
-      "sha256": "1e21d1b479312671f7451db84a6843f10cde32c238d0ffcee85f4985f723048f",
-      "size": 77740,
+      "url": "dist/youtube-0.4.4.vplugin",
+      "sha256": "bda4acdc010802ea0feadf9ded698d02a0dd6ebfe7057dcbd108a3a175b38204",
+      "size": 121177,
       "intercepts": [
         {
           "appId": "com.samsung.tv.cobalt-yt",

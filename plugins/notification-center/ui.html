@@ -38,6 +38,11 @@ input[type=number] { min-height: 40px; padding: 6px 14px; flex: 1; min-width: 80
 .send { background: var(--action); border-color: var(--action); font-weight: 500; }
 .send:hover:not(:disabled) { background: var(--action-hover); border-color: var(--action-hover); }
 .ghost { font-size: 12px; }
+.symgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; margin: 8px 0 14px; }
+.sym { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; min-height: 0; }
+.sym img { width: 64px; height: 64px; object-fit: contain; }
+.sym span { font-size: 11px; color: var(--muted); overflow-wrap: anywhere; text-align: center; }
+.symdel { font-size: 11px; margin-top: 2px; }
 .danger { color: var(--danger); border-color: var(--danger-line); background: var(--danger-soft); }
 .danger:hover:not(:disabled) { background: var(--danger-soft); border-color: var(--danger); }
 button.busy { opacity: .65; pointer-events: none; }
@@ -258,6 +263,7 @@ html[lang=pt] .checks::before { content: "Estado"; }
     <button type="button" role="tab" class="on" aria-selected="true" data-pane="p-send" data-t="tab_send"></button>
     <button type="button" role="tab" aria-selected="false" tabindex="-1" data-pane="p-set" data-t="tab_set"></button>
     <button type="button" role="tab" aria-selected="false" tabindex="-1" data-pane="p-sys" data-t="tab_sys"></button>
+    <button type="button" role="tab" aria-selected="false" tabindex="-1" data-pane="p-sym" data-t="tab_sym"></button>
   </nav>
 
   <!-- 1. Notices: is everything working, log -->
@@ -321,6 +327,24 @@ html[lang=pt] .checks::before { content: "Estado"; }
   </main>
 
   <!-- 4. System: senders on top, the tests, then Advanced (backup and reset, help) at the end -->
+  <!-- 4b. Symbols: the library a Shard can use as a picture -->
+  <main class="wide" id="p-sym" hidden>
+    <section class="panel full">
+      <h3><span data-t="sym_title"></span></h3>
+      <p class="hint" data-t="sym_note"></p>
+      <h4 data-t="sym_mine"></h4>
+      <div class="symgrid" id="sym-mine"></div>
+      <p class="hint" id="sym-none" data-t="sym_none" hidden></p>
+      <label class="lab" for="sym-name" data-t="sym_name"></label>
+      <input type="text" id="sym-name" maxlength="40" autocomplete="off">
+      <input type="file" id="sym-file" accept="image/png">
+      <div class="tryrow"><button type="button" id="sym-add" data-t="sym_add"></button></div>
+      <div class="msg" id="sym-msg" role="status"></div>
+      <h4 data-t="sym_built"></h4>
+      <div class="symgrid" id="sym-built"></div>
+    </section>
+  </main>
+
   <main class="cols sys" id="p-sys" hidden>
     <section class="panel full srcpanel">
       <details id="srcd">
@@ -405,7 +429,10 @@ html[lang=pt] .checks::before { content: "Estado"; }
   // [English, Portuguese]
   var T = {
     title: ["Notification Center", "Notification Center"], lead: ["Receives, sorts and shows the notices from your Shards.", "Recebe, ordena e mostra os avisos dos teus Shards."],
-    tab_send: ["Notices", "Avisos"], tab_set: ["Settings", "Definições"], tab_sys: ["System", "Sistema"],
+    tab_send: ["Notices", "Avisos"], tab_set: ["Settings", "Definições"], tab_sys: ["System", "Sistema"], tab_sym: ["Symbols", "Símbolos"],
+    sym_title: ["Symbol library", "Biblioteca de símbolos"], sym_note: ["A Shard uses a symbol as a picture with symbol:name in image, image2 or image3. Tap one to copy that text. Add your own PNG at any time; it stays after updates.", "Um Shard usa um símbolo como imagem com symbol:nome em image, image2 ou image3. Carrega num para copiar esse texto. Acrescenta os teus PNG quando quiseres; ficam depois das atualizações."],
+    sym_mine: ["My symbols", "Os meus símbolos"], sym_built: ["Built in (weather, alerts, sport, crests)", "Incluídos (meteorologia, alertas, desporto, escudos)"], sym_none: ["None yet.", "Ainda nenhum."],
+    sym_name: ["Name (a-z, 0-9 and -)", "Nome (a-z, 0-9 e -)"], sym_add: ["Add the PNG", "Acrescentar o PNG"], sym_copied: ["Copied: ", "Copiado: "], sym_del: ["Delete", "Apagar"], sym_pick: ["Choose a PNG file first.", "Escolhe primeiro um ficheiro PNG."], sym_added: ["Added: ", "Acrescentado: "], sym_gone: ["Deleted: ", "Apagado: "],
     try: ["Try it", "Experimentar"], try_note: ["Tap an example: it appears on the TV for real.", "Carrega num exemplo: aparece mesmo na TV."],
     rmscene: ["Turn off", "Desligar"], camtest: ["Camera video test", "Teste de vídeo da câmara"], camtest0: ["Camera video test (HD, with date and time)", "Teste de vídeo da câmara (HD, com data e hora)"], rmscene_ok: ["Turned off.", "Desligado."], ex_simple: ["Simple notice", "Aviso simples"], ex_urgent: ["Urgent notice", "Aviso urgente"], ex_image: ["With a picture", "Com imagem"], ex_sound: ["With a sound", "Com som"], ex_reminder: ["Reminder", "Lembrete"], ex_weather: ["Weather", "Tempo"],
     sc_corner: ["Scene: scoreboard", "Cena: marcador"], sc_bar: ["Scene: bar", "Cena: barra"], sc_panel: ["Scene: card", "Cena: cartão"], sc_minimal: ["Scene: minimal", "Cena: mínima"],
@@ -546,7 +573,7 @@ html[lang=pt] .checks::before { content: "Estado"; }
   function show(pane) {
     var j, sel;
     for (j = 0; j < tb.length; j++) { sel = tb[j].getAttribute("data-pane") === pane; tb[j].className = sel ? "on" : ""; tb[j].setAttribute("aria-selected", sel); tb[j].tabIndex = sel ? 0 : -1; $(tb[j].getAttribute("data-pane")).hidden = !sel; }
-    if (pane === "p-send") { loadRecent(); loadStatus(); } else if (pane === "p-sys") { loadStatus(); loadSounds(); loadSources(); loadRecent(); }
+    if (pane === "p-sym") { loadSymbols(); } else if (pane === "p-send") { loadRecent(); loadStatus(); } else if (pane === "p-sys") { loadStatus(); loadSounds(); loadSources(); loadRecent(); }
   }
   Array.prototype.forEach.call(tb, function (b, i) {
     b.addEventListener("click", function () { show(this.getAttribute("data-pane")); });
@@ -788,6 +815,33 @@ html[lang=pt] .checks::before { content: "Estado"; }
   function loadSounds() {
     return api("sounds").then(function (d) { SND = d.sounds || []; SNDOK = d.available; paintCompose(); paintSound(); }).catch(function () { /* the lists stay empty */ });
   }
+
+  // ---------- 3b. Symbols ----------
+  function paintSymbols(d) {
+    var mine = d.custom || [], built = d.builtin || [];
+    function tile(n, own) { return '<div><button type="button" class="ghost sym" data-sym="' + esc(n) + '" title="symbol:' + esc(n) + '"><img alt="" src="symbol?name=' + encodeURIComponent(n) + '"><span>' + esc(n) + "</span></button>" + (own ? '<button type="button" class="ghost symdel" data-del="' + esc(n) + '">' + esc(tr("sym_del")) + "</button>" : "") + "</div>"; }
+    $("sym-mine").innerHTML = mine.map(function (n) { return tile(n, true); }).join("");
+    $("sym-none").hidden = mine.length > 0;
+    $("sym-built").innerHTML = built.map(function (n) { return tile(n, false); }).join("");
+  }
+  function loadSymbols() { return api("symbols").then(paintSymbols).catch(function (e) { say("sym-msg", e.message, true); }); }
+  $("p-sym").addEventListener("click", function (ev) {
+    var b = ev.target.closest ? ev.target.closest("button") : null, n;
+    if (!b) { return; }
+    if (b.getAttribute("data-sym")) { n = b.getAttribute("data-sym"); copyText("symbol:" + n).then(function () { toast(tr("sym_copied") + "symbol:" + n); }, function () { toast("symbol:" + n); }); }
+    else if (b.getAttribute("data-del")) { n = b.getAttribute("data-del"); api("symbol-delete", { name: n }).then(function () { toast(tr("sym_gone") + n); return loadSymbols(); }).catch(function (e) { say("sym-msg", e.message, true); }); }
+  });
+  $("sym-file").addEventListener("change", function () {
+    var f = this.files && this.files[0];
+    if (f && !$("sym-name").value) { $("sym-name").value = f.name.replace(/\.png$/i, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40); }
+  });
+  $("sym-add").addEventListener("click", function () {
+    var f = $("sym-file").files && $("sym-file").files[0], name = $("sym-name").value.trim();
+    if (!f) { return say("sym-msg", tr("sym_pick"), true); }
+    fetch("symbol-upload?name=" + encodeURIComponent(name), { method: "POST", headers: { "Content-Type": "image/png" }, body: f }).then(function (r) { return r.json().then(function (j) { if (!r.ok) { throw new Error(j.error || "error " + r.status); } return j; }); }).then(function (j) {
+      say("sym-msg", tr("sym_added") + "symbol:" + j.name); $("sym-name").value = ""; $("sym-file").value = ""; return loadSymbols();
+    }).catch(function (e) { say("sym-msg", e.message, true); });
+  });
 
   // ---------- 4. System ----------
   function paintChips() {

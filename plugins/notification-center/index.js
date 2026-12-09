@@ -239,9 +239,24 @@ module.exports = function (ctx) {
     // `symbol:<name>` is a picture shipped with the Shard (generic drawings, no brand logos): decoded from assets.json, never downloaded.
     var SYMBOL_RE = /^symbol:([a-z0-9]+(?:-[a-z0-9]+)*)$/, assetsData = null;
     function assets() { if (!assetsData) { try { assetsData = JSON.parse(fs.readFileSync(path.join(__dirname, 'assets.json'), 'utf8')); } catch (e) { assetsData = {}; } } return assetsData; }
-    function symbolNames() { return Object.keys(assets().symbols || {}).sort(); }
+    function builtinSymbols() { return Object.keys(assets().symbols || {}).sort(); }
+    // Symbols the user adds from the panel live next to the custom sounds, outside the Shard's folder (an update keeps them).
+    var CUSTOM_SYMBOL_DIR = '/home/owner/share/tmp/nc-symbols', MAX_CUSTOM_SYMBOLS = 40, MAX_SYMBOL_BYTES = 262144, MAX_SYMBOL_PX = 512;
+    function symbolDir() { var d = ctx.symbols && ctx.symbols.dir; return typeof d === 'string' && /^[A-Za-z0-9_:\\\/.-]+$/.test(d) && d.charAt(0) !== '-' ? d : CUSTOM_SYMBOL_DIR; }
+    function customSymbols() {
+        var list = [];
+        try { list = fs.readdirSync(symbolDir()); } catch (e) { return []; }
+        return list.sort().map(function (f) { var m = /^([a-z0-9]+(?:-[a-z0-9]+)*)\.png$/.exec(f); return m && m[1].length <= 40 && !has(assets().symbols || {}, m[1]) ? m[1] : ''; }).filter(Boolean).slice(0, MAX_CUSTOM_SYMBOLS);
+    }
+    function symbolNames() { return builtinSymbols().concat(customSymbols()).sort(); }
+    function pngSize(b) { return isPng(b) && b.length > 24 ? { w: b.readUInt32BE(16), h: b.readUInt32BE(20) } : null; }
+    function symbolBuffer(name) {
+        if (has(assets().symbols || {}, name)) { return Buffer.from(assets().symbols[name], 'base64'); }
+        if (customSymbols().indexOf(name) < 0) { return null; }
+        try { return fs.readFileSync(symbolDir() + '/' + name + '.png'); } catch (e) { return null; }
+    }
     function fetchImage(url, cb) {
-        var sm = SYMBOL_RE.exec(url), sy = sm && assets().symbols && Object.prototype.hasOwnProperty.call(assets().symbols, sm[1]) ? Buffer.from(assets().symbols[sm[1]], 'base64') : null;
+        var sm = SYMBOL_RE.exec(url), sy = sm ? symbolBuffer(sm[1]) : null;
         if (sm) { return setImmediate(function () { if (!isPng(sy)) { return cb('unknown symbol ' + sm[1]); } cb(null, { type: 'image/png', buf: sy }); }); }
         if (running.length >= MAX_FETCHES) {
             if (waiting.length >= MAX_WAITING) { return cb('busy: too many picture downloads'); }
@@ -390,6 +405,39 @@ module.exports = function (ctx) {
             loadCustom();
             sendJson(res, 200, { ok: true, name: name, seconds: info.seconds });
         });
+    }
+    function handleSymbolUpload(req, res) {
+        var m = /[?&]name=([^&]*)/.exec(String(req.url || '')), name = '';
+        try { name = m ? decodeURIComponent(m[1]) : ''; } catch (e) { name = ''; }
+        if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name) || name.length > 40 || has(assets().symbols || {}, name)) { return sendJson(res, 400, { error: 'name: 1-40 characters, a-z, 0-9 and single -, and not the name of a built-in symbol' }); }
+        var have = customSymbols();
+        if (have.indexOf(name) < 0 && have.length >= MAX_CUSTOM_SYMBOLS) { return sendJson(res, 400, { error: 'at most ' + MAX_CUSTOM_SYMBOLS + ' own symbols: delete one first' }); }
+        readBinary(req, res, function (buf) {
+            var sz = pngSize(buf);
+            if (!sz || sz.w < 16 || sz.h < 16 || sz.w > MAX_SYMBOL_PX || sz.h > MAX_SYMBOL_PX) { return sendJson(res, 400, { error: 'not a PNG of 16 to ' + MAX_SYMBOL_PX + ' pixels a side, at most ' + MAX_SYMBOL_BYTES + ' bytes' }); }
+            var dir = symbolDir();
+            try { fs.mkdirSync(dir); } catch (e) { }
+            if (!putFile(dir + '/' + name + '.png', buf)) { return sendJson(res, 500, { error: 'could not save the file' }); }
+            sendJson(res, 200, { ok: true, name: name, width: sz.w, height: sz.h, use: 'symbol:' + name });
+        }, MAX_SYMBOL_BYTES);
+    }
+    function handleSymbolDelete(req, res) {
+        readBodyG(req, res, function (raw) {
+            var b;
+            try { b = JSON.parse(raw); } catch (e) { return sendJson(res, 400, { error: 'invalid JSON' }); }
+            var name = rules.isObj(b) ? str(b.name) : '';
+            if (customSymbols().indexOf(name) < 0) { return sendJson(res, 404, { error: 'no own symbol with that name (built-in ones cannot be deleted)' }); }
+            try { fs.unlinkSync(symbolDir() + '/' + name + '.png'); } catch (e) { }
+            sendJson(res, 200, { ok: true, deleted: name });
+        });
+    }
+    function serveSymbol(req, res) {
+        var m = /[?&]name=([^&]*)/.exec(String(req.url || '')), name = '', buf;
+        try { name = m ? decodeURIComponent(m[1]) : ''; } catch (e) { name = ''; }
+        buf = /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name) ? symbolBuffer(name) : null;
+        if (!buf) { return sendJson(res, 404, { error: 'no symbol with that name' }); }
+        res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Length': buf.length });
+        res.end(buf);
     }
     function handleSoundDelete(req, res) {
         readBodyG(req, res, function (raw) {
@@ -727,7 +775,10 @@ module.exports = function (ctx) {
                 { method: 'POST', path: 'ntfy', summary: 'ntfy-compatible publish: body = message; headers Title, Priority (5 alert, 4 warning), Tags; or JSON {message,title,priority,tags}.', returns: '{ok, id, open}' },
                 { method: 'GET', path: 'notifications', summary: 'The active queue (used by the app and its service); add ?js=1 for the script form.', returns: '{lang, notifications:[{id,title,message,level,mode,duration,icon,image,image2,wallpaper,priority:"high"|"",svc,action:{label}|null,seconds}]}; svc true = the banner service posts that banner (it reported in the last 10 minutes and did not say it failed), so the app screen must not' },
                 { method: 'GET', path: 'recent', summary: 'The last 20 of the past hour, newest first, also the held back and refused ones. Older ones are deleted.', returns: '{recent:[{id,title,message,level,mode,duration,icon,image,image2,wallpaper,theme,priority,action,source,category,status,reason,sound,volume,at,count?,suppressed?}]}; action is the button label; a refused one has only id,title,message,level,source,category,status,reason,at' },
-                { method: 'GET', path: 'symbols', summary: 'The names of the generic symbols shipped with the Shard (weather, alerts, sport, neutral crests). Use one as image, image2 or image3 with `symbol:<name>`; 128x128 PNG, never downloaded.', returns: '{symbols:[name], use, size}' },
+                { method: 'GET', path: 'symbols', summary: 'The symbols a request can use as image, image2 or image3 with `symbol:<name>`: the built-in ones (weather, alerts, sport, neutral crests) and the ones added from the panel. Never downloaded.', returns: '{symbols:[name], builtin:[name], custom:[name], max, use, size}' },
+                { method: 'GET', path: 'symbol?name=<name>', summary: 'The PNG of one symbol (the panel shows it).', returns: 'image/png' },
+                { method: 'POST', path: 'symbol-upload?name=<name>', summary: 'Add (or replace) your own symbol: the body is the PNG itself (16 to 512 pixels a side, at most 256 KB). name: 1-40 characters, a-z, 0-9 and single -, not a built-in name; at most 40 own symbols. It is kept across updates.', returns: '{ok, name, width, height, use}' },
+                { method: 'POST', path: 'symbol-delete', summary: 'Delete one of your own symbols: {name}. Built-in ones cannot be deleted.', returns: '{ok, deleted}' },
                 { method: 'GET', path: 'img?id=<id>[&kind=<kind>][&info=1]', summary: 'The picture of a queued notification (image, or with kind image2 or wallpaper), fetched and served by the Shard; info=1 returns {ok,type,bytes}.', returns: 'image bytes or JSON' },
                 { method: 'GET', path: 'status', summary: 'Installation status: companion app, its service, Vetro pairing, Shard version.', returns: '{version, app, appVersion, service, handoff, pairing, sound, overlay, screen, serviceDiag:{launch,reports,file}, helper}; helper = measurements of the screen helper (null if none ran): {pid, redraws, upS, ageS, jobs, detectMs, firstMs, anims, fps, animMs, worstMs, mode, nice}; handoff = the queue file the banner service reads exists' },
                 { method: 'POST', path: 'service-report', summary: 'Used by the banner service to say what happened (started, where it read the queue, whether the banner function exists, its error). The last 8 are in GET status, serviceDiag.', body: '{stage, ...}', returns: '{ok}' },
@@ -1325,7 +1376,10 @@ module.exports = function (ctx) {
             if (sub === 'api' && req.method === 'GET') { sendJson(res, 200, describe()); return true; }
             if (sub === 'status' && req.method === 'GET') { statusInfo(function (o) { sendJson(res, 200, o); }); return true; }
             if (sub === 'service-report' && req.method === 'POST') { handleServiceReport(req, res); return true; }
-            if (sub === 'symbols' && req.method === 'GET') { sendJson(res, 200, { symbols: symbolNames(), use: 'symbol:<name> in image, image2 or image3', size: 128 }); return true; }
+            if (sub === 'symbols' && req.method === 'GET') { sendJson(res, 200, { symbols: symbolNames(), builtin: builtinSymbols(), custom: customSymbols(), max: MAX_CUSTOM_SYMBOLS, use: 'symbol:<name> in image, image2 or image3', size: 96 }); return true; }
+            if (sub === 'symbol' && req.method === 'GET') { serveSymbol(req, res); return true; }
+            if (sub === 'symbol-upload' && req.method === 'POST') { handleSymbolUpload(req, res); return true; }
+            if (sub === 'symbol-delete' && req.method === 'POST') { handleSymbolDelete(req, res); return true; }
             if (sub === 'img' && req.method === 'GET') { mark('img', req); serveImage(req, res); return true; }
             if (sub === 'ntfy' && req.method === 'POST') { handleNtfy(req, res); return true; }
             if (sub === 'play' && req.method === 'POST') { handlePlay(req, res); return true; }

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.34.0
+
+- **Symbol library:** `image`, `image2` and `image3` also take `symbol:<name>`, a picture shipped with the Shard (`symbols/<name>.png`, 256x256, original drawings: weather, alerts, sport, neutral crests; no brand, club or channel logo). It is read from disk, not downloaded, so it works with no network and counts as a picture of the scene (at most 3). `GET symbols` lists the names; `GET api` lists the feature `symbol`. Logos of brands, channels and clubs stay with the Shard that owns the subject, which sends its own URL as before. The pack is drawn by `scripts/nc-make-symbols.cjs`.
+
 ## 0.33.0
 
 - **Marquee (prototype):** a scene `text` can have `anim` `{t:'marquee', v, gap, n, at}`: the text runs from the right to the left inside its own strip (the helper clips it to `x,y,w,h`), like a news ticker. Text up to 300 characters, at most 1 marquee per scene, at most 60 s, no endless loop. The Shard and the helper check the same rules; the hub still knows no subject. Tried on the Sala TV: smooth, cut by the strip.

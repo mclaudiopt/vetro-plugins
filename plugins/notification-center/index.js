@@ -235,7 +235,12 @@ module.exports = function (ctx) {
     function pump() {
         while (running.length < MAX_FETCHES && waiting.length) { var w = waiting.shift(); startFetch(w.url, w.cb); }
     }
+    // `symbol:<name>` is a picture shipped with the Shard (symbols/<name>.png, generic drawings, no brand logos): read from disk, never downloaded.
+    var SYMBOL_RE = /^symbol:([a-z0-9]+(?:-[a-z0-9]+)*)$/;
+    function symbolNames() { try { return fs.readdirSync(path.join(__dirname, 'symbols')).filter(function (f) { return /^[a-z0-9]+(?:-[a-z0-9]+)*\.png$/.test(f); }).map(function (f) { return f.slice(0, -4); }).sort(); } catch (e) { return []; } }
     function fetchImage(url, cb) {
+        var sm = SYMBOL_RE.exec(url);
+        if (sm) { return fs.readFile(path.join(__dirname, 'symbols', sm[1] + '.png'), function (e, buf) { if (e || !isPng(buf)) { return cb('unknown symbol ' + sm[1]); } cb(null, { type: 'image/png', buf: buf }); }); }
         if (running.length >= MAX_FETCHES) {
             if (waiting.length >= MAX_WAITING) { return cb('busy: too many picture downloads'); }
             waiting.push({ url: url, cb: cb });
@@ -674,7 +679,7 @@ module.exports = function (ctx) {
         try { ver = require('./manifest.json').version; } catch (e) { }
         return {
             name: 'notification-center', version: ver, apiVersion: 1,
-            features: ['category', 'status', 'ttl', 'replace', 'policy', 'image2', 'highlight', 'sourceTime'].concat(overlayAvailable() ? ['scene', 'show', 'dismiss', 'video'] : []),
+            features: ['category', 'status', 'ttl', 'replace', 'policy', 'image2', 'highlight', 'sourceTime', 'symbol'].concat(overlayAvailable() ? ['scene', 'show', 'dismiss', 'video'] : []),
             base: '/plugins/notification-center/api/',
             auth: 'Same as the rest of Vetro: no key with pairing off; with pairing on, other devices send "Authorization: Bearer <key>". Shards on the same TV call http://127.0.0.1:8099 and need no key.',
             enums: { level: Object.keys(LEVELS), mode: Object.keys(MODES), sound: soundNames() },
@@ -721,6 +726,7 @@ module.exports = function (ctx) {
                 { method: 'POST', path: 'ntfy', summary: 'ntfy-compatible publish: body = message; headers Title, Priority (5 alert, 4 warning), Tags; or JSON {message,title,priority,tags}.', returns: '{ok, id, open}' },
                 { method: 'GET', path: 'notifications', summary: 'The active queue (used by the app and its service); add ?js=1 for the script form.', returns: '{lang, notifications:[{id,title,message,level,mode,duration,icon,image,image2,wallpaper,priority:"high"|"",svc,action:{label}|null,seconds}]}; svc true = the banner service posts that banner (it reported in the last 10 minutes and did not say it failed), so the app screen must not' },
                 { method: 'GET', path: 'recent', summary: 'The last 20 of the past hour, newest first, also the held back and refused ones. Older ones are deleted.', returns: '{recent:[{id,title,message,level,mode,duration,icon,image,image2,wallpaper,theme,priority,action,source,category,status,reason,sound,volume,at,count?,suppressed?}]}; action is the button label; a refused one has only id,title,message,level,source,category,status,reason,at' },
+                { method: 'GET', path: 'symbols', summary: 'The names of the generic symbols shipped with the Shard (weather, alerts, sport, neutral crests). Use one as image, image2 or image3 with `symbol:<name>`; 256x256 PNG, never downloaded.', returns: '{symbols:[name], use, size}' },
                 { method: 'GET', path: 'img?id=<id>[&kind=<kind>][&info=1]', summary: 'The picture of a queued notification (image, or with kind image2 or wallpaper), fetched and served by the Shard; info=1 returns {ok,type,bytes}.', returns: 'image bytes or JSON' },
                 { method: 'GET', path: 'status', summary: 'Installation status: companion app, its service, Vetro pairing, Shard version.', returns: '{version, app, appVersion, service, handoff, pairing, sound, overlay, screen, serviceDiag:{launch,reports,file}, helper}; helper = measurements of the screen helper (null if none ran): {pid, redraws, upS, ageS, jobs, detectMs, firstMs, anims, fps, animMs, worstMs, mode, nice}; handoff = the queue file the banner service reads exists' },
                 { method: 'POST', path: 'service-report', summary: 'Used by the banner service to say what happened (started, where it read the queue, whether the banner function exists, its error). The last 8 are in GET status, serviceDiag.', body: '{stage, ...}', returns: '{ok}' },
@@ -777,6 +783,7 @@ module.exports = function (ctx) {
         return out;
     }
 
+    function cleanImage(u) { u = str(u).trim(); return u.length <= 48 && SYMBOL_RE.test(u) ? u : cleanUrl(u); }
     function cleanUrl(u) { u = str(u).trim(); return /^https?:\/\/[^\s"'<>]{4,290}$/.test(u) ? u : ''; }
 
     var NTFY_TAGS = { warning: '\u26A0\uFE0F', rotating_light: '\uD83D\uDEA8', white_check_mark: '\u2705', heavy_check_mark: '\u2714\uFE0F', tada: '\uD83C\uDF89',
@@ -1152,7 +1159,7 @@ module.exports = function (ctx) {
             var secs = num(b.seconds);
             if (!(secs >= MIN_SECONDS)) { secs = DEFAULT_SECONDS; }
             if (secs > MAX_SECONDS) { secs = MAX_SECONDS; }
-            var image = cleanUrl(b.image) || appIconUrl(b.app), image2 = cleanUrl(b.image2);
+            var image = cleanImage(b.image) || appIconUrl(b.app), image2 = cleanImage(b.image2);
             var useScene = b.scene !== undefined && b.scene !== null && overlayAvailable(), laneIn = 'bar', holdIn = 0, check;
             if (useScene) {
                 if (b.lane !== undefined && !has(LANE_SET, b.lane)) { return refuse(res, 400, 'lane must be bar, corner or panel', source, b, true); }
@@ -1208,7 +1215,7 @@ module.exports = function (ctx) {
                 return sendJson(res, 200, { ok: true, id: note.id, status: 'suppressed', reason: 'quiet hours', suppressed: 'quiet hours', effective: effective });
             }
             var isOverlay = has(BARS, note.mode), spec = null;
-            if (isOverlay) { spec = useScene ? { lane: laneIn, show: holdIn > 0 ? holdIn + 1 : 0, scene: b.scene, urls: [image, image2, cleanUrl(b.image3)], build: null } : lookSpec(note); }
+            if (isOverlay) { spec = useScene ? { lane: laneIn, show: holdIn > 0 ? holdIn + 1 : 0, scene: b.scene, urls: [image, image2, cleanImage(b.image3)], build: null } : lookSpec(note); }
             if (isOverlay ? laneFull(note, spec.lane) : (note.priority !== 'high' && queue.length >= MAX_QUEUE && queue.every(function (n) { return n.priority === 'high'; }))) {
                 entry.status = 'rejected'; entry.reason = 'queue full';
                 record(entry);
@@ -1317,6 +1324,7 @@ module.exports = function (ctx) {
             if (sub === 'api' && req.method === 'GET') { sendJson(res, 200, describe()); return true; }
             if (sub === 'status' && req.method === 'GET') { statusInfo(function (o) { sendJson(res, 200, o); }); return true; }
             if (sub === 'service-report' && req.method === 'POST') { handleServiceReport(req, res); return true; }
+            if (sub === 'symbols' && req.method === 'GET') { sendJson(res, 200, { symbols: symbolNames(), use: 'symbol:<name> in image, image2 or image3', size: 256 }); return true; }
             if (sub === 'img' && req.method === 'GET') { mark('img', req); serveImage(req, res); return true; }
             if (sub === 'ntfy' && req.method === 'POST') { handleNtfy(req, res); return true; }
             if (sub === 'play' && req.method === 'POST') { handlePlay(req, res); return true; }

@@ -402,6 +402,13 @@ internal static partial class NcOverlay
     internal static double LeaveAt(Scene s) { return s.Fx != null && s.Fx.Leave > 0 ? s.Fx.Leave : s.Hold; }
     internal static double OutSeconds(Scene s) { return s.Fx != null ? s.Fx.Out : 0.8; }
     internal static double SlideNow(Scene s, double t) { return s.Fx == null || s.Fx.Slide <= 0 ? 0 : (1 - Fade(s, t)) * s.Fx.Slide * (s.Fx.Top ? -1 : 1); }
+    internal static bool MovingNow(Scene s, double t)
+    {
+        double f = Fade(s, t);
+        if (f > 0 && f < 1) return true;
+        foreach (Elem e in s.Els) if (Moving(e, t)) return true;
+        return false;
+    }
     internal static bool Smooth(Scene s) { return s.Fx != null && (s.Fx.In > 0 || s.Fx.RunColour >= 0 || s.Fx.Glow >= 0); }
     internal const double VideoRate = 0.05;
     internal static double GlowNow(double t) { return 0.55 + 0.45 * Math.Cos(t * 2 * Math.PI / 2.5); }

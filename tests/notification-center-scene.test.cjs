@@ -131,7 +131,7 @@ test('POST notify with a scene draws it in its lane; the request without one is 
     assert.deepEqual(Object.keys(job(dir).lanes), ['corner']);
     assert.deepEqual(job(dir).lanes.corner.scene, body.scene, 'the hub draws exactly what it was sent');
     assert.equal(commands.length, 1);
-    assert.match(commands[0], /then echo running; else if .*; then kill \$\(cat \$P\); sleep 1; fi; \( dotnet/, 'a running helper is kept; one older than its dll is replaced (the kill is only in that branch)');
+    assert.match(commands[0], /then echo running; else if .*; then kill \$\(cat \$P\); sleep 1; fi; \( N=; nice -n -10 true .*DOTNET_EnableDiagnostics=0 \$N dotnet/, 'a running helper is kept; one older than its dll is replaced (the kill is only in that branch)');
     const rec = (await call(s, 'GET', 'recent')).json.recent[0];
     assert.equal(rec.mode, 'scene');
     assert.equal((await call(s, 'GET', 'notifications')).json.notifications.length, 0, 'not in the queue the app and the banner service read');

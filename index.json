@@ -57,15 +57,15 @@
     {
       "id": "notification-center",
       "name": "Notification Center",
-      "version": "0.32.4",
+      "version": "0.32.5",
       "author": "mclaudiopt",
       "description": "Banners, bars and live scenes from LAN devices. Runs fixed commands only; fetches an image only if sent. Support the author: https://ko-fi.com/L5S82BTAEM",
       "permissions": [
         "exec"
       ],
-      "url": "dist/notification-center-0.32.4.vplugin",
-      "sha256": "5f3e03162f5e5bf4a84ab4cdcaee177d394871c42e18f45e5d4c5035569ec590",
-      "size": 414026
+      "url": "dist/notification-center-0.32.5.vplugin",
+      "sha256": "f1aae7d3f0b6694fc5679cf0d361425396a2c9aef916907f18883b0613e489e1",
+      "size": 421542
     },
     {
       "id": "prometheus",

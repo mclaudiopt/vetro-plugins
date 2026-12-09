@@ -431,10 +431,38 @@ module.exports = function (ctx) {
         // A helper that is running but was started before the file ncoverlay.dll was last written (an update) is replaced: it would not know the new scene elements.
         var cmd = 'P=' + dir + '/pid; if [ -f $P ] && grep -q scenes /proc/$(cat $P)/cmdline 2>/dev/null && ! [ $P -ot ' + dir + '/ncoverlay.dll ]; then echo running; else ' +
             'if [ -f $P ] && grep -q scenes /proc/$(cat $P)/cmdline 2>/dev/null; then kill $(cat $P); sleep 1; fi; ' +
-            '( dotnet ' + dir + '/ncoverlay.dll --scenes ' + dir + '/job.json >/dev/null 2>&1 & echo $! > $P ); echo started; fi';
+            '( N=; nice -n -10 true >/dev/null 2>&1 && N="nice -n -10"; DOTNET_EnableDiagnostics=0 $N dotnet ' + dir + '/ncoverlay.dll --scenes ' + dir + '/job.json >/dev/null 2>&1 & echo $! > $P ); echo started; fi';
         function done(started) { laneBusy = false; if (started) { laneQuiet = Date.now() + 6000; } }
         laneBusy = true;
         try { ctx.execute(cmd, 8000).then(function (r) { done(/started/.test(str(r && r.stdout))); }, function () { done(false); sceneLib.LANES.forEach(function (n) { if (lanes.shown[n]) { setStatus(lanes.shown[n].id, 'failed', 'the bar did not start'); } }); }); } catch (e) { done(false); }
+    }
+    // Warm start: the helper (the .NET start is slow, seconds on the TV) runs idle from the moment the Shard starts, so the first notice does not wait for it. Every 30 min it is looked at again (it ends after HELPER_LIFE_S).
+    var warmTimer = null, warmFirst = null;
+    function warmEnsure() {
+        var dir;
+        if (!overlayAvailable() || cfgGet().warmStart === false || sceneLib.active(lanes)) { return; }
+        dir = overlayInstall();
+        if (!dir) { return; }
+        /* an old 'stop' job (written when the Shard stopped) would end the helper at once: always put the idle job */ if (!putFile(dir + '/job.json', JSON.stringify({ cmd: 'show', seconds: HELPER_LIFE_S, lanes: {} }) + '\n')) { return; }
+        laneEnsure(dir);
+    }
+    function warmStart() {
+        warmFirst = setTimeout(warmEnsure, 4000);
+        warmTimer = setInterval(warmEnsure, 1800000);
+        if (warmFirst.unref) { warmFirst.unref(); }
+        if (warmTimer.unref) { warmTimer.unref(); }
+    }
+    function helperPerf() {
+        var t, o = {}, h, m;
+        if (!overlayAvailable()) { return null; }
+        try {
+            t = fs.readFileSync(overlayDir() + '/state.txt', 'utf8').split('\n');
+            h = t[0].split(' ');
+            o.pid = parseInt(h[0], 10) || 0; o.redraws = parseInt(h[1], 10) || 0; o.upS = parseInt(h[2], 10) || 0;
+            (t[1] || '').split(' ').forEach(function (kv) { m = /^(\w+)=(.*)$/.exec(kv); if (m) { o[m[1]] = /^-?[0-9.]+$/.test(m[2]) ? parseFloat(m[2]) : m[2]; } });
+            o.ageS = Math.round((Date.now() - fs.statSync(overlayDir() + '/state.txt').mtime.getTime()) / 1000);
+            return o;
+        } catch (e) { return null; }
     }
     function laneTurn(name, item) {
         var d = item.data, dir = overlayDir(), files = {}, left = 0, names = ['image', 'image2', 'image3'];
@@ -574,6 +602,7 @@ module.exports = function (ctx) {
         var out = { version: '', app: false, appVersion: '', service: false, pairing: 'unknown', handoff: false, sound: soundAvailable(), overlay: overlayAvailable(), screen: { ntjsAgoS: ageS(appSeen.ntjs), pollAgoS: ageS(appSeen.poll), imgAgoS: ageS(appSeen.img), from: appSeen.from, open: appPoll > 0 && Date.now() - appPoll < APP_ACTIVE_MS } }, left = 2;
         try { out.handoff = fs.existsSync(queueFile); } catch (e) { }
         out.serviceDiag = { launch: serviceLaunch, reports: serviceReports, file: fileReport() };
+        out.helper = helperPerf();
         try { out.version = require('./manifest.json').version; } catch (e) { }
         function once() { var d = false; return function () { if (!d) { d = true; left -= 1; if (!left) { cb(out); } } }; }
         var d1 = once(), d2 = once();
@@ -693,7 +722,7 @@ module.exports = function (ctx) {
                 { method: 'GET', path: 'notifications', summary: 'The active queue (used by the app and its service); add ?js=1 for the script form.', returns: '{lang, notifications:[{id,title,message,level,mode,duration,icon,image,image2,wallpaper,priority:"high"|"",svc,action:{label}|null,seconds}]}; svc true = the banner service posts that banner (it reported in the last 10 minutes and did not say it failed), so the app screen must not' },
                 { method: 'GET', path: 'recent', summary: 'The last 20 of the past hour, newest first, also the held back and refused ones. Older ones are deleted.', returns: '{recent:[{id,title,message,level,mode,duration,icon,image,image2,wallpaper,theme,priority,action,source,category,status,reason,sound,volume,at,count?,suppressed?}]}; action is the button label; a refused one has only id,title,message,level,source,category,status,reason,at' },
                 { method: 'GET', path: 'img?id=<id>[&kind=<kind>][&info=1]', summary: 'The picture of a queued notification (image, or with kind image2 or wallpaper), fetched and served by the Shard; info=1 returns {ok,type,bytes}.', returns: 'image bytes or JSON' },
-                { method: 'GET', path: 'status', summary: 'Installation status: companion app, its service, Vetro pairing, Shard version.', returns: '{version, app, appVersion, service, handoff, pairing, sound, overlay, screen, serviceDiag:{launch,reports,file}}; handoff = the queue file the banner service reads exists' },
+                { method: 'GET', path: 'status', summary: 'Installation status: companion app, its service, Vetro pairing, Shard version.', returns: '{version, app, appVersion, service, handoff, pairing, sound, overlay, screen, serviceDiag:{launch,reports,file}, helper}; helper = measurements of the screen helper (null if none ran): {pid, redraws, upS, ageS, jobs, detectMs, firstMs, anims, fps, animMs, worstMs, mode, nice}; handoff = the queue file the banner service reads exists' },
                 { method: 'POST', path: 'service-report', summary: 'Used by the banner service to say what happened (started, where it read the queue, whether the banner function exists, its error). The last 8 are in GET status, serviceDiag.', body: '{stage, ...}', returns: '{ok}' },
                 { method: 'GET', path: 'lang', summary: 'Display language (en or pt).', returns: '{lang}' },
                 { method: 'POST', path: 'lang', summary: 'Set the display language.', body: '{lang: "en"|"pt"}', returns: '{lang}' },
@@ -1278,8 +1307,8 @@ module.exports = function (ctx) {
     }
 
     return {
-        start: function () { loadCustom(); loadThemes(); pruneSeenMaybe(true); },
-        stop: function () { abortFetches(); cancelSounds(); laneStop(); queue = []; writeQueueFile(); },
+        start: function () { loadCustom(); loadThemes(); pruneSeenMaybe(true); warmStart(); },
+        stop: function () { clearInterval(warmTimer); clearTimeout(warmFirst); warmTimer = warmFirst = null; abortFetches(); cancelSounds(); laneStop(); queue = []; writeQueueFile(); },
         status: function () { prune(); return { queued: queue.length, appId: appId() }; },
         route: function (req, res, sub) {
             sub = String(sub || '').split('?')[0].replace(/^\/+|\/+$/g, '');

@@ -58,7 +58,7 @@ function tinyPng() {
     const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(1, 0); ihdr.writeUInt32BE(1, 4); ihdr[8] = 8; ihdr[9] = 6;
     return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(Buffer.from([0, 255, 0, 0, 255]))), chunk('IEND', Buffer.alloc(0))]);
 }
-const COMMAND = /^P=[^ ]+\/pid; if \[ -f \$P \] && grep -q scenes \/proc\/\$\(cat \$P\)\/cmdline 2>\/dev\/null && ! \[ \$P -ot [^ ]+\/ncoverlay\.dll \]; then echo running; else if \[ -f \$P \] && grep -q scenes \/proc\/\$\(cat \$P\)\/cmdline 2>\/dev\/null; then kill \$\(cat \$P\); sleep 1; fi; \( dotnet [^ ;&|`$"']+\/ncoverlay\.dll --scenes [^ ;&|`$"']+\/job\.json >\/dev\/null 2>&1 & echo \$! > \$P \); echo started; fi$/;
+const COMMAND = /^P=[^ ]+\/pid; if \[ -f \$P \] && grep -q scenes \/proc\/\$\(cat \$P\)\/cmdline 2>\/dev\/null && ! \[ \$P -ot [^ ]+\/ncoverlay\.dll \]; then echo running; else if \[ -f \$P \] && grep -q scenes \/proc\/\$\(cat \$P\)\/cmdline 2>\/dev\/null; then kill \$\(cat \$P\); sleep 1; fi; \( N=; nice -n -10 true >\/dev\/null 2>&1 && N="nice -n -10"; DOTNET_EnableDiagnostics=0 \$N dotnet [^ ;&|`$"']+\/ncoverlay\.dll --scenes [^ ;&|`$"']+\/job\.json >\/dev\/null 2>&1 & echo \$! > \$P \); echo started; fi$/;
 
 test('mode overlay is a known mode in rules and in the self-description', async () => {
     assert.ok(rules.MODES.overlay);

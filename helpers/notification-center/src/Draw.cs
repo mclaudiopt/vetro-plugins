@@ -47,6 +47,8 @@ internal static partial class NcOverlay
     [DllImport(Evas)] private static extern void evas_object_del(IntPtr obj);
     [DllImport(Ecore)] private static extern IntPtr ecore_timer_add(double seconds, TaskCb cb, IntPtr data);
     [DllImport(Ecore)] private static extern void ecore_timer_interval_set(IntPtr timer, double seconds);
+    [DllImport(Ecore)] private static extern IntPtr ecore_animator_add(TaskCb cb, IntPtr data);   // runs once per frame of the display, only while it exists
+    [DllImport(Ecore)] private static extern IntPtr ecore_animator_del(IntPtr animator);
     [DllImport(Ecore)] private static extern void ecore_main_loop_begin();
     [DllImport(Ecore)] private static extern void ecore_main_loop_quit();
     [DllImport(Ecore)] private static extern double ecore_time_get();
@@ -132,13 +134,19 @@ internal static partial class NcOverlay
         public readonly List<IntPtr> Mems = new List<IntPtr>();
     }
 
-    private static readonly TaskCb TickCb = Tick;
+    private static readonly TaskCb TickCb = Tick, WatchCb = Watch, AnimCb = AnimTick;
     private static readonly string[] LaneNames = { "bar", "corner", "panel" };
     private static readonly Dictionary<string, Lane> Lanes = new Dictionary<string, Lane>();
     private static string _file, _dir, _stateFile, _last;
     private static double _start, _lastState, _rate = 0.1;
-    private static int _seconds, _redraws, _ticks;
-    private static IntPtr _white, _timer, _cur;
+    private static int _seconds, _redraws;
+    private static IntPtr _white, _timer, _cur, _watch, _anim;
+    private static bool _noAnimator;   // NCO_TIMER=1: the old 33 ms timer instead of the animator (to compare the two)
+    // Measurements (written to state.txt line 2 and to perf.log): job file written -> job seen -> first callback after the first draw; frames of each smooth animation.
+    private static DateTime _jobSeen;
+    private static bool _firstPending;
+    private static int _jobs, _anims, _animFrames;
+    private static double _detectMs = -1, _firstMs = -1, _fps = -1, _animMs = -1, _worstMs = -1, _lastFrame, _animStart, _worst;
     private static int _gx, _gy, _gw, _gh;   // geometry of the last picture built
     private static DateTime _mtime;
     private static long _length = -1;
@@ -432,14 +440,62 @@ internal static partial class NcOverlay
         if (l.Scene.HasVideo) VideoStep(l, now);
         // Moving: 10 times a second. Otherwise sleep until the next change, at most 0.5 s (the job file is looked at that often).
         double next = NextChange(l.Scene, t);
-        return Animating(l.Scene, t) ? (l.Scene.HasVideo ? VideoRate : Smooth(l.Scene) ? 0.033 : 0.1) : next > 0 ? Math.Max(0.05, Math.Min(0.5, next)) : 0.5;
+        return Animating(l.Scene, t) ? (l.Scene.HasVideo ? VideoRate : (Smooth(l.Scene) || MovingNow(l.Scene, t)) ? 0.033 : 0.1) : next > 0 ? Math.Max(0.05, Math.Min(0.5, next)) : 0.5;
     }
 
-    private static void UpdateAll(double now)
+    // Draws every lane. Returns true while the animator must keep running (a smooth animation is on): then the animator makes the frames, in step with the display, and the timer only sleeps.
+    private static bool UpdateAll(double now, bool fromAnim)
     {
         double want = 0.5;
         foreach (Lane l in Lanes.Values) want = Math.Min(want, Update(l, now));
-        if (want != _rate && _timer != IntPtr.Zero) { _rate = want; ecore_timer_interval_set(_timer, want); }
+        bool smooth = want <= 0.034;
+        Measure(now, smooth);
+        if (smooth && !_noAnimator && _anim == IntPtr.Zero) _anim = ecore_animator_add(AnimCb, IntPtr.Zero);
+        bool keep = smooth && _anim != IntPtr.Zero;
+        if (!keep && _anim != IntPtr.Zero) { if (!fromAnim) ecore_animator_del(_anim); _anim = IntPtr.Zero; }   // from the animator itself: returning false ends it
+        double rate = keep ? 0.5 : want;
+        if (rate != _rate && _timer != IntPtr.Zero) { _rate = rate; ecore_timer_interval_set(_timer, rate); }
+        return keep;
+    }
+
+    // First callback after a job was drawn (an upper bound of the first frame) and frames per second of each smooth animation (its worst gap between two frames too).
+    private static void Measure(double now, bool smooth)
+    {
+        if (_firstPending) { _firstPending = false; _firstMs = (DateTime.UtcNow - _jobSeen).TotalMilliseconds; Log("first"); }
+        if (smooth)
+        {
+            if (_animFrames == 0) { _animStart = now; _worst = 0; }
+            else if (now - _lastFrame > _worst) _worst = now - _lastFrame;
+            _animFrames++; _lastFrame = now;
+        }
+        else if (_animFrames > 0)
+        {
+            double d = _lastFrame - _animStart;
+            _fps = _animFrames > 1 && d > 0 ? (_animFrames - 1) / d : 0; _animMs = d * 1000; _worstMs = _worst * 1000; _anims++;
+            Log("anim frames=" + _animFrames);
+            _animFrames = 0;
+        }
+    }
+    private static string Nice()
+    {
+        try { string t = File.ReadAllText("/proc/self/stat"); return t.Substring(t.LastIndexOf(')') + 2).Split(' ')[16]; }
+        catch (Exception) { return "?"; }
+    }
+    private static string Perf()
+    {
+        return string.Format(CultureInfo.InvariantCulture, "jobs={0} detectMs={1:0} firstMs={2:0} anims={3} fps={4:0.0} animMs={5:0} worstMs={6:0} mode={7} nice={8}",
+            _jobs, _detectMs, _firstMs, _anims, _fps, _animMs, _worstMs, _noAnimator ? "timer" : "animator", Nice());
+    }
+    private static void Log(string what)
+    {
+        try
+        {
+            string f = Path.Combine(_dir, "perf.log");
+            if (File.Exists(f) && new FileInfo(f).Length > 16000) File.Delete(f);
+            File.AppendAllText(f, DateTime.UtcNow.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture) + " " + what + " " + Perf() + "\n");
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
     }
 
     // A job: each lane shows its scene (a new id replaces it), or nothing.
@@ -458,19 +514,17 @@ internal static partial class NcOverlay
 
     private static void State()
     {
-        try { File.WriteAllText(_stateFile, System.Diagnostics.Process.GetCurrentProcess().Id + " " + _redraws + " " + (int)(ecore_time_get() - _start) + "\n"); }
+        try { File.WriteAllText(_stateFile, System.Diagnostics.Process.GetCurrentProcess().Id + " " + _redraws + " " + (int)(ecore_time_get() - _start) + "\n" + Perf() + "\n"); }
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }
     }
-
-    // Leave when told to, when the job is gone or when the time is up; apply a changed job; keep the scenes moving.
-    private static int Tick(IntPtr data)
+    // The job file is looked at every 0.1 s, whatever the drawing is doing: a new notice is seen within 0.1 s (it used to wait up to 1 s).
+    private static int Watch(IntPtr data)
     {
         double now = ecore_time_get();
         FileInfo fi = new FileInfo(_file);
         if (now - _start >= _seconds || !fi.Exists) { ecore_main_loop_quit(); return 0; }
-        _ticks++;
-        if ((_rate > 0.15 || _ticks % 2 == 0) && (fi.LastWriteTimeUtc != _mtime || fi.Length != _length))
+        if (fi.LastWriteTimeUtc != _mtime || fi.Length != _length)
         {
             _mtime = fi.LastWriteTimeUtc; _length = fi.Length;
             string text = Read(_file);
@@ -479,17 +533,26 @@ internal static partial class NcOverlay
                 _last = text;
                 string err;
                 Job j = ParseJob(text, _dir, out err);
-                if (j == null) Console.Error.WriteLine("job refused: " + err);   // what is on screen stays
+                if (j == null) Console.Error.WriteLine("job refused: " + err);
                 else if (j.Stop) { ecore_main_loop_quit(); return 0; }
-                else ApplyJob(j, now);
+                else
+                {
+                    _jobSeen = _mtime; _detectMs = (DateTime.UtcNow - _mtime).TotalMilliseconds; _jobs++;
+                    ApplyJob(j, now);
+                    UpdateAll(ecore_time_get(), false);   // draw at once, do not wait for the render timer
+                    _firstPending = true;
+                }
             }
         }
-        UpdateAll(now);
         if (now - _lastState >= 5) { _lastState = now; State(); }
         return 1;
     }
-
-    // Needed to redraw a moving window. Follows Vetro's dock/src/Program.cs SetupEnvironment (MIT, (c) 2026 Vetro contributors).
+    private static int Tick(IntPtr data)
+    {
+        if (_anim == IntPtr.Zero) UpdateAll(ecore_time_get(), false);
+        return 1;
+    }
+    private static int AnimTick(IntPtr data) { return UpdateAll(ecore_time_get(), true) ? 1 : 0; }
     private static void Accelerate()
     {
         string run = "/run";
@@ -545,8 +608,11 @@ internal static partial class NcOverlay
         AppDomain.CurrentDomain.ProcessExit += delegate { foreach (Lane l in Lanes.Values) HaltVideo(l); };   // never leave a gst-launch behind
         elm_init(0, IntPtr.Zero);
         _start = ecore_time_get();
+        _noAnimator = Environment.GetEnvironmentVariable("NCO_TIMER") == "1";
         _timer = ecore_timer_add(0.1, TickCb, IntPtr.Zero);
+        _watch = ecore_timer_add(0.1, WatchCb, IntPtr.Zero);
         ApplyJob(j, _start);
+        UpdateAll(_start, false);
         State();
         ecore_main_loop_begin();
         // The vendor notification windows must not be deleted in a short-lived client: hide them and let the process exit close everything.

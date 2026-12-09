@@ -450,6 +450,14 @@ internal static partial class NcOverlay
     internal static double SlideNow(Scene s, double t) { return s.Fx == null || s.Fx.Slide <= 0 ? 0 : (1 - Fade(s, t)) * s.Fx.Slide * (s.Fx.Top ? -1 : 1); }
 
     // 30 times a second while something moves smoothly, else 10.
+    // Element animations (slide, pop, bounce) and the fade of the window also need a frame per refresh, not 10 a second.
+    internal static bool MovingNow(Scene s, double t)
+    {
+        double f = Fade(s, t);
+        if (f > 0 && f < 1) return true;
+        foreach (Elem e in s.Els) if (Moving(e, t)) return true;
+        return false;
+    }
     internal static bool Smooth(Scene s) { return s.Fx != null && (s.Fx.In > 0 || s.Fx.RunColour >= 0 || s.Fx.Glow >= 0); }
 
     // A scene with a video wants a look every 0.05 s (the frames come at about 10 a second) for as long as it is on screen.

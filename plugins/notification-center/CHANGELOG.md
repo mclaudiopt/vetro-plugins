@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.32.5
+
+- **Smoother helper (test build):** the screen helper draws smooth animations with `ecore_animator`, looks at the job file every 0.1 s, starts with the Shard at lower priority, and reports job-to-frame time and fps in `GET status` (`helper`).
+
 ## 0.32.4
 
 - **Hidden scrollbar everywhere:** the senders list on the System tab no longer has a height or a wide scrollbar of its own (the page scrolls, with the mouse wheel and the keyboard, and no visible bar). The tabs wrap instead of sliding sideways. Only the side drawer of the icon picker scrolls by itself, with its bar hidden.

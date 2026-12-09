@@ -1,11 +1,11 @@
 'use strict';
-// Draws the generic symbol pack of the Notification Center (plugins/notification-center/symbols/*.png).
+// Draws the generic symbol pack of the Notification Center into plugins/notification-center/assets.json (symbols: name -> base64 PNG, 128x128; wallpapers are kept).
 // Every symbol is an original, simple drawing made here from circles, rectangles, polygons and lines: no brand, club or channel logo.
 // No dependencies: 4x4 supersampling and zlib. Run: node scripts/nc-make-symbols.cjs [--check]
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
 
-const SIZE = 256, SS = 4;
-const out = path.join(__dirname, '../plugins/notification-center/symbols');
+const SIZE = 128, SS = 4;
+const assets = path.join(__dirname, '../plugins/notification-center/assets.json');   // one file: the TV's installer takes at most 20 files and 512 KB per Shard
 
 // --- shapes in a 0..100 box: each is a function (x, y) -> boolean
 const circle = (cx, cy, r) => (x, y) => (x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r;
@@ -122,11 +122,8 @@ function png(px) {
 }
 
 const check = process.argv.includes('--check');
-fs.mkdirSync(out, { recursive: true });
-let stale = 0;
-for (const name of Object.keys(SYMBOLS)) {
-    const file = path.join(out, name + '.png'), data = png(render(SYMBOLS[name]));
-    if (check) { if (!fs.existsSync(file) || !fs.readFileSync(file).equals(data)) { stale++; console.log('stale: ' + name); } } else fs.writeFileSync(file, data);
-}
-if (check && stale) process.exit(1);
-console.log((check ? 'checked ' : 'wrote ') + Object.keys(SYMBOLS).length + ' symbols');
+const file = JSON.parse(fs.readFileSync(assets, 'utf8')), symbols = {};
+for (const name of Object.keys(SYMBOLS)) symbols[name] = png(render(SYMBOLS[name])).toString('base64');
+if (check) { if (JSON.stringify(file.symbols) !== JSON.stringify(symbols)) { console.log('stale: run node scripts/nc-make-symbols.cjs'); process.exit(1); } }
+else { file.symbols = symbols; fs.writeFileSync(assets, JSON.stringify(file)); }
+console.log((check ? 'checked ' : 'wrote ') + Object.keys(symbols).length + ' symbols, ' + fs.statSync(assets).size + ' bytes');

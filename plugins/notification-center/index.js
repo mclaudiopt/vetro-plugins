@@ -235,12 +235,14 @@ module.exports = function (ctx) {
     function pump() {
         while (running.length < MAX_FETCHES && waiting.length) { var w = waiting.shift(); startFetch(w.url, w.cb); }
     }
-    // `symbol:<name>` is a picture shipped with the Shard (symbols/<name>.png, generic drawings, no brand logos): read from disk, never downloaded.
-    var SYMBOL_RE = /^symbol:([a-z0-9]+(?:-[a-z0-9]+)*)$/;
-    function symbolNames() { try { return fs.readdirSync(path.join(__dirname, 'symbols')).filter(function (f) { return /^[a-z0-9]+(?:-[a-z0-9]+)*\.png$/.test(f); }).map(function (f) { return f.slice(0, -4); }).sort(); } catch (e) { return []; } }
+    // assets.json (one file: the TV's installer takes at most 20 files and 512 KB per Shard) holds the two theme wallpapers (SVG text) and the symbols.
+    // `symbol:<name>` is a picture shipped with the Shard (generic drawings, no brand logos): decoded from assets.json, never downloaded.
+    var SYMBOL_RE = /^symbol:([a-z0-9]+(?:-[a-z0-9]+)*)$/, assetsData = null;
+    function assets() { if (!assetsData) { try { assetsData = JSON.parse(fs.readFileSync(path.join(__dirname, 'assets.json'), 'utf8')); } catch (e) { assetsData = {}; } } return assetsData; }
+    function symbolNames() { return Object.keys(assets().symbols || {}).sort(); }
     function fetchImage(url, cb) {
-        var sm = SYMBOL_RE.exec(url);
-        if (sm) { return fs.readFile(path.join(__dirname, 'symbols', sm[1] + '.png'), function (e, buf) { if (e || !isPng(buf)) { return cb('unknown symbol ' + sm[1]); } cb(null, { type: 'image/png', buf: buf }); }); }
+        var sm = SYMBOL_RE.exec(url), sy = sm && assets().symbols && Object.prototype.hasOwnProperty.call(assets().symbols, sm[1]) ? Buffer.from(assets().symbols[sm[1]], 'base64') : null;
+        if (sm) { return setImmediate(function () { if (!isPng(sy)) { return cb('unknown symbol ' + sm[1]); } cb(null, { type: 'image/png', buf: sy }); }); }
         if (running.length >= MAX_FETCHES) {
             if (waiting.length >= MAX_WAITING) { return cb('busy: too many picture downloads'); }
             waiting.push({ url: url, cb: cb });
@@ -654,12 +656,11 @@ module.exports = function (ctx) {
         if (!src) { return sendJson(res, 404, { error: 'no ' + kind + ' for that notification' }); }
         var tm = /^theme:(sport|news)$/.exec(String(src));
         if (tm) {
-            return fs.readFile(path.join(__dirname, 'wallpapers', tm[1] + '.svg'), function (e, buf) {
-                if (e) { return sendJson(res, 404, { ok: false, error: 'theme wallpaper missing' }); }
-                if (info) { return sendJson(res, 200, { ok: true, type: 'image/svg+xml', bytes: buf.length }); }
-                res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Length': buf.length });
-                res.end(buf);
-            });
+            var svg = assets().wallpapers && assets().wallpapers[tm[1]], buf = typeof svg === 'string' ? Buffer.from(svg, 'utf8') : null;
+            if (!buf) { return sendJson(res, 404, { ok: false, error: 'theme wallpaper missing' }); }
+            if (info) { return sendJson(res, 200, { ok: true, type: 'image/svg+xml', bytes: buf.length }); }
+            res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Length': buf.length });
+            return res.end(buf);
         }
         function out(hit) {
             if (info) { return sendJson(res, 200, { ok: true, type: hit.type, bytes: hit.buf.length }); }
@@ -726,7 +727,7 @@ module.exports = function (ctx) {
                 { method: 'POST', path: 'ntfy', summary: 'ntfy-compatible publish: body = message; headers Title, Priority (5 alert, 4 warning), Tags; or JSON {message,title,priority,tags}.', returns: '{ok, id, open}' },
                 { method: 'GET', path: 'notifications', summary: 'The active queue (used by the app and its service); add ?js=1 for the script form.', returns: '{lang, notifications:[{id,title,message,level,mode,duration,icon,image,image2,wallpaper,priority:"high"|"",svc,action:{label}|null,seconds}]}; svc true = the banner service posts that banner (it reported in the last 10 minutes and did not say it failed), so the app screen must not' },
                 { method: 'GET', path: 'recent', summary: 'The last 20 of the past hour, newest first, also the held back and refused ones. Older ones are deleted.', returns: '{recent:[{id,title,message,level,mode,duration,icon,image,image2,wallpaper,theme,priority,action,source,category,status,reason,sound,volume,at,count?,suppressed?}]}; action is the button label; a refused one has only id,title,message,level,source,category,status,reason,at' },
-                { method: 'GET', path: 'symbols', summary: 'The names of the generic symbols shipped with the Shard (weather, alerts, sport, neutral crests). Use one as image, image2 or image3 with `symbol:<name>`; 256x256 PNG, never downloaded.', returns: '{symbols:[name], use, size}' },
+                { method: 'GET', path: 'symbols', summary: 'The names of the generic symbols shipped with the Shard (weather, alerts, sport, neutral crests). Use one as image, image2 or image3 with `symbol:<name>`; 128x128 PNG, never downloaded.', returns: '{symbols:[name], use, size}' },
                 { method: 'GET', path: 'img?id=<id>[&kind=<kind>][&info=1]', summary: 'The picture of a queued notification (image, or with kind image2 or wallpaper), fetched and served by the Shard; info=1 returns {ok,type,bytes}.', returns: 'image bytes or JSON' },
                 { method: 'GET', path: 'status', summary: 'Installation status: companion app, its service, Vetro pairing, Shard version.', returns: '{version, app, appVersion, service, handoff, pairing, sound, overlay, screen, serviceDiag:{launch,reports,file}, helper}; helper = measurements of the screen helper (null if none ran): {pid, redraws, upS, ageS, jobs, detectMs, firstMs, anims, fps, animMs, worstMs, mode, nice}; handoff = the queue file the banner service reads exists' },
                 { method: 'POST', path: 'service-report', summary: 'Used by the banner service to say what happened (started, where it read the queue, whether the banner function exists, its error). The last 8 are in GET status, serviceDiag.', body: '{stage, ...}', returns: '{ok}' },
@@ -1324,7 +1325,7 @@ module.exports = function (ctx) {
             if (sub === 'api' && req.method === 'GET') { sendJson(res, 200, describe()); return true; }
             if (sub === 'status' && req.method === 'GET') { statusInfo(function (o) { sendJson(res, 200, o); }); return true; }
             if (sub === 'service-report' && req.method === 'POST') { handleServiceReport(req, res); return true; }
-            if (sub === 'symbols' && req.method === 'GET') { sendJson(res, 200, { symbols: symbolNames(), use: 'symbol:<name> in image, image2 or image3', size: 256 }); return true; }
+            if (sub === 'symbols' && req.method === 'GET') { sendJson(res, 200, { symbols: symbolNames(), use: 'symbol:<name> in image, image2 or image3', size: 128 }); return true; }
             if (sub === 'img' && req.method === 'GET') { mark('img', req); serveImage(req, res); return true; }
             if (sub === 'ntfy' && req.method === 'POST') { handleNtfy(req, res); return true; }
             if (sub === 'play' && req.method === 'POST') { handlePlay(req, res); return true; }

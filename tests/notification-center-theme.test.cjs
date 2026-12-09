@@ -39,10 +39,10 @@ async function withShard(fn) {
 }
 const queued = async s => (await call(s, 'GET', 'notifications')).json.notifications;
 
-test('the two wallpapers are shipped as small, valid SVG files', () => {
+test('the two wallpapers are shipped as small, valid SVG texts in assets.json', () => {
     assert.ok(rules.THEMES.sport && rules.THEMES.news);
     for (const name of ['sport', 'news']) {
-        const file = path.join(folder, 'wallpapers', name + '.svg'), text = fs.readFileSync(file, 'utf8');
+        const text = JSON.parse(fs.readFileSync(path.join(folder, 'assets.json'), 'utf8')).wallpapers[name];
         assert.match(text, /^<svg /);
         assert.ok(text.length < 4000, name + ' is small');
         assert.ok(!/<script|onload=|href=/i.test(text), name + ' has no script or links');

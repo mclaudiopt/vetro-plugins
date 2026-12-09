@@ -113,7 +113,7 @@ for (const [n, c, s] of [['red', 'D91E2B', 'F2F2F2'], ['blue', '1F5FBF', 'F2F2F2
 
 // --- raster + PNG
 // Look: every layer is a soft vertical gradient of its colour (lighter on top, deeper below), the drawing is scaled to 90 % and lifted a little, and a soft shadow sits under it.
-const SC = 0.9, LIFT = 2, SHADOW = 0.3, COLORS = +process.env.NC_COLORS || 48;
+const SC = 0.9, LIFT = 2, SHADOW = 0.3, COLORS = +process.env.NC_COLORS || 36;
 const lighten = (c, t) => c.map(v => v + (255 - v) * t), darken = (c, t) => c.map(v => v * (1 - t));
 function bbox(f) {
     let x0 = 101, y0 = 101, x1 = -1, y1 = -1;
@@ -131,7 +131,7 @@ function blur(a, r) {   // box blur, two passes of the radius, on a SIZE x SIZE 
 }
 function render(layers) {
     const px = new Float32Array(SIZE * SIZE * 4), n = SS * SS, k = 100 / SIZE;
-    const lay = layers.map(l => { const [y0, y1] = bbox(l.f); return { f: l.f, top: lighten(l.c, 0.2), bot: darken(l.c, 0.14), y0, y1 }; });
+    const lay = layers.map(l => { const [y0, y1] = bbox(l.f); return { f: l.f, top: lighten(l.c, 0.14), bot: darken(l.c, 0.1), y0, y1 }; });
     const A = new Float32Array(SIZE * SIZE);
     for (let py = 0; py < SIZE; py++) for (let pxl = 0; pxl < SIZE; pxl++) {
         let r = 0, g = 0, b = 0, a = 0;

@@ -31,11 +31,15 @@ test('the pack: names follow <group>-<thing>, every entry is a 96x96 palette PNG
         for (let i = 0; i < idx.length; i++) { const a = trns[idx[i]]; if (a > 200) seen++; else if (a === 0) clear++; }
         assert.ok(seen > 400 && clear > 400, n + ' must be a drawing on a transparent background');
     }
-    assert.ok(total < 66000, 'pack is ' + total + ' bytes');
+    assert.ok(total < 60000, 'pack is ' + total + ' bytes');
     const files = [], walk = d => fs.readdirSync(d, {withFileTypes: true}).forEach(e => { if (e.name === '.claude') return; e.isDirectory() ? walk(path.join(d, e.name)) : files.push(path.join(d, e.name)); });
     walk(folder);
     assert.ok(files.length <= 20, 'the plugin has ' + files.length + ' files; the installer takes 20');
     assert.ok(files.reduce((n, f) => n + fs.statSync(f).size, 0) <= 512 * 1024, 'the plugin is over 512 KB');
+    // what the TV really takes is the bundle text (JSON: every quote and line break is escaped), at most 516 KiB in the request
+    const bundle = {format: 'vetro-plugin', version: 1, manifest: JSON.parse(fs.readFileSync(path.join(folder, 'manifest.json'), 'utf8')), files: {}};
+    for (const f of files) { const rel = path.relative(folder, f).split(path.sep).join('/'); if (rel !== 'manifest.json' && !rel.startsWith('.') && rel !== 'config.json') bundle.files[rel] = fs.readFileSync(f, 'utf8'); }
+    assert.ok(Buffer.byteLength(JSON.stringify(bundle)) + 1 <= 526000, 'the bundle text is ' + Buffer.byteLength(JSON.stringify(bundle)) + ' bytes; the TV refuses over 528384');
 });
 
 test('the pack carries no brand, club or channel names, and API.md names every symbol', () => {

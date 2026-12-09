@@ -422,9 +422,10 @@ test('defaultMode is the look of a request that names none; a named look and a s
     assert.equal(await mode({}), 'glass');
 }));
 
-test('the new look settings are cleaned, and are glass and off by default', () => {
+test('the new look settings are cleaned, and are ticker and off by default', () => {
     const s = rules.sanitizeSettings({}, {});
-    assert.deepEqual([s.defaultMode, s.bannerImageAsBar], ['glass', false]);
+    assert.deepEqual([s.defaultMode, s.bannerImageAsBar, s.tickerPosition, s.tickerSize], ['ticker', false, 'top', 46]);
+    assert.deepEqual([rules.sanitizeSettings({tickerPosition: 'bottom', tickerSize: 60}, {}).tickerPosition, rules.sanitizeSettings({tickerSize: 60}, {}).tickerSize, rules.sanitizeSettings({tickerSize: 999}, {}).tickerSize, rules.sanitizeSettings({tickerPosition: 'x'}, {tickerPosition: 'bottom'}).tickerPosition], ['bottom', 60, 72, 'top']);
     const kept = rules.sanitizeSettings({defaultMode: 'x', bannerImageAsBar: 'yes'}, {defaultMode: 'panel', bannerImageAsBar: true});
     assert.deepEqual([kept.defaultMode, kept.bannerImageAsBar], ['panel', false]);
 });
@@ -440,9 +441,9 @@ test('highlight names one of the two logos: it swells in the helper (fx.glow) an
     assert.ok((await call(s, 'GET', 'api')).json.features.includes('highlight'));
 })));
 
-test('a request without a look is the glass bar by default, and the banner when the helper cannot run', async () => {
+test('a request without a look is the ticker by default, and the banner when the helper cannot run', async () => {
     const send = expected => async s => assert.equal((await call(s, 'POST', 'notify', {message: 'm', open: false})).json.effective.mode, expected);
     const seed = {settings: {defaultMode: undefined}};
-    await withShard(send('glass'), {seed});
+    await withShard(send('ticker'), {seed});
     await withShard(send('banner'), {seed, execute: null});
 });

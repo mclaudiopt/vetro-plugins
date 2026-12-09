@@ -96,7 +96,8 @@ var LEVELS = { info: 1, ok: 1, warn: 1, alert: 1 };
 var MIN_DURATION = 1, MAX_DURATION = 60, DEFAULT_DURATION = 8;
 var MODES = rules.MODES;
 var VIDEO_STATE = 'video.txt', VIDEO_LANE = 'corner';
-var BARS = { overlay: 1, glass: 1, panel: 1, scene: 1 };
+var BARS = { overlay: 1, glass: 1, panel: 1, scene: 1, ticker: 1 };
+var LEVEL_SYMBOL = { info: 'symbol:alert-info', ok: 'symbol:alert-ok', warn: 'symbol:alert-bell', alert: 'symbol:news-alert' };   // the picture of a ticker that has none: by level, generic
 var OVERLAY_DIR = '/home/owner/share/tmp/ncoverlay';
 var OVERLAY_COLORS = { info: '00beff', ok: '34c78f', warn: 'ffb020', alert: 'ee5a74' };
 var OVERLAY_RUNTIMECONFIG = '{"runtimeOptions":{"tfm":"netcoreapp3.1","framework":{"name":"Microsoft.NETCore.App","version":"3.1.0"},"configProperties":{"System.GC.Concurrent":false,"System.Globalization.Invariant":true}}}';
@@ -580,7 +581,13 @@ module.exports = function (ctx) {
     }
     function laneFull(note, lane) { return barSecondMs > 0 && sceneLib.isFull(lanes, lane, { priority: note.priority, key: note.replace ? note.source + '/' + note.replace : '' }); }
     function lookSpec(note) {
-        var kind = note.mode === 'panel' ? 'panel' : 'glass';
+        var kind = note.mode === 'panel' ? 'panel' : note.mode === 'ticker' ? 'ticker' : 'glass';
+        if (kind === 'ticker') {
+            return { lane: 'bar', show: note.duration, urls: [note.image || (note.image2 ? '' : LEVEL_SYMBOL[has(LEVEL_SYMBOL, note.level) ? note.level : 'info']), note.image2], build: function (files) {
+                var s = settingsNow();
+                return sceneLib.look('ticker', { title: note.title, message: note.message, color: OVERLAY_COLORS[has(OVERLAY_COLORS, note.level) ? note.level : 'info'], images: [!!files.image, !!files.image2], opacity: s.overlayOpacity, top: s.tickerPosition !== 'bottom', size: s.tickerSize, duration: note.duration });
+            } };
+        }
         return { lane: kind === 'panel' ? 'panel' : 'bar', show: note.duration, urls: [note.image, note.image2], build: function (files) {
             var s = settingsNow();
             return sceneLib.look(kind, { title: note.title, message: note.message, color: OVERLAY_COLORS[has(OVERLAY_COLORS, note.level) ? note.level : 'info'], images: [!!files.image, !!files.image2], highlight: note.highlight, opacity: s.overlayOpacity, motion: !!s.overlayMotion, top: s.overlayPosition === 'top', duration: note.duration });
@@ -1376,7 +1383,7 @@ module.exports = function (ctx) {
             if (sub === 'api' && req.method === 'GET') { sendJson(res, 200, describe()); return true; }
             if (sub === 'status' && req.method === 'GET') { statusInfo(function (o) { sendJson(res, 200, o); }); return true; }
             if (sub === 'service-report' && req.method === 'POST') { handleServiceReport(req, res); return true; }
-            if (sub === 'symbols' && req.method === 'GET') { sendJson(res, 200, { symbols: symbolNames(), builtin: builtinSymbols(), custom: customSymbols(), max: MAX_CUSTOM_SYMBOLS, use: 'symbol:<name> in image, image2 or image3', size: 96 }); return true; }
+            if (sub === 'symbols' && req.method === 'GET') { sendJson(res, 200, { symbols: symbolNames(), builtin: builtinSymbols(), custom: customSymbols(), max: MAX_CUSTOM_SYMBOLS, use: 'symbol:<name> in image, image2 or image3', size: 80 }); return true; }
             if (sub === 'symbol' && req.method === 'GET') { serveSymbol(req, res); return true; }
             if (sub === 'symbol-upload' && req.method === 'POST') { handleSymbolUpload(req, res); return true; }
             if (sub === 'symbol-delete' && req.method === 'POST') { handleSymbolDelete(req, res); return true; }

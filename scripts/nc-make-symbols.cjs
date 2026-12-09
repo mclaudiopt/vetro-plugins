@@ -1,10 +1,10 @@
 'use strict';
-// Draws the generic symbol pack of the Notification Center into plugins/notification-center/assets.json (symbols: name -> base64 palette PNG, 96x96; wallpapers are kept).
+// Draws the generic symbol pack of the Notification Center into plugins/notification-center/assets.json (symbols: name -> base64 palette PNG, 80x80; wallpapers are kept).
 // Every symbol is an original, simple drawing made here from circles, rectangles, polygons and lines: no brand, club or channel logo.
 // No dependencies: 4x4 supersampling and zlib. Run: node scripts/nc-make-symbols.cjs [--check]
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
 
-const SIZE = 96, SS = 4;
+const SIZE = 80, SS = 4;
 const assets = path.join(__dirname, '../plugins/notification-center/assets.json');   // one file: the TV's installer takes at most 20 files and 512 KB per Shard
 
 // --- shapes in a 0..100 box: each is a function (x, y) -> boolean
@@ -113,7 +113,7 @@ for (const [n, c, s] of [['red', 'D91E2B', 'F2F2F2'], ['blue', '1F5FBF', 'F2F2F2
 
 // --- raster + PNG
 // Look: every layer is a soft vertical gradient of its colour (lighter on top, deeper below), the drawing is scaled to 90 % and lifted a little, and a soft shadow sits under it.
-const SC = 0.9, LIFT = 2, SHADOW = 0.3, COLORS = +process.env.NC_COLORS || 36;
+const SC = 0.9, LIFT = 2, SHADOW = 0.3, COLORS = +process.env.NC_COLORS || 28;
 const lighten = (c, t) => c.map(v => v + (255 - v) * t), darken = (c, t) => c.map(v => v * (1 - t));
 function bbox(f) {
     let x0 = 101, y0 = 101, x1 = -1, y1 = -1;

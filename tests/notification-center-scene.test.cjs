@@ -140,7 +140,7 @@ test('POST notify with a scene draws it in its lane; the request without one is 
     await wait(30);
     assert.deepEqual(Object.keys(job(dir).lanes).sort(), ['bar', 'corner']);
     // and a request that says no look still follows defaultMode
-    assert.equal((await call(s, 'POST', 'notify', {message: 'm', open: false, group: false})).json.effective.mode, 'glass');
+    assert.equal((await call(s, 'POST', 'notify', {message: 'm', open: false, group: false})).json.effective.mode, 'ticker');
 }));
 
 test('a scene that is not valid is refused whole with 400 and the reason, and is logged', () => withShard(async (s, commands, dir) => {

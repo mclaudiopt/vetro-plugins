@@ -213,7 +213,22 @@ function wrap(text, max, lines) {
 }
 function charsFor(width, size) { return Math.max(4, Math.floor(width / (size * 0.52))); }
 
+// The ticker look: a full-width strip, the picture on the left (the logo; else the second picture) and the title and message as one line running right to left.
+function tickerLook(n) {
+    var size = Math.max(24, Math.min(72, Math.round(n.size || 46))), H = Math.round(size * 2.6), W = 1920, pad = Math.round(H * 0.15), ph = H - 2 * pad, pw = Math.round(ph * 2.2);
+    var src = n.images[0] ? 'image' : n.images[1] ? 'image2' : '', text = clip(((n.title ? n.title + '  •  ' : '') + (n.message || '')).replace(/\s+/g, ' ').trim(), LIMITS.marqueeText) || ' ';
+    var tx = src ? pad + pw + pad + 6 : 40, strip = W - tx - 20, run = strip + text.length * size * 0.52, speed = 150, at = 1.5;
+    if (at + run / speed > 55) { speed = Math.min(400, Math.ceil(run / (55 - at))); }
+    var hold = Math.min(60, Math.max(Math.round(n.duration || 8), Math.ceil(at + run / speed + 1))), els = [];
+    els.push({ t: 'box', x: 0, y: 0, w: W, h: H, c: '0b1b3a' });
+    els.push({ t: 'box', x: 0, y: n.top ? H - 8 : 0, w: W, h: 8, c: n.color });
+    if (src) { els.push({ t: 'img', src: src, x: pad, y: pad, w: pw, h: ph, anim: { t: 'pop', d: 1.6, at: 0.4, n: 4, amp: 1.08 } }); }
+    els.push({ t: 'text', x: tx, y: Math.round((H - size * 1.25) / 2), w: strip, h: Math.round(size * 1.25), c: 'ffffff', s: size, v: text, anim: { t: 'marquee', v: speed, gap: 80, n: 1, at: at } });
+    return { lane: 'bar', scene: { v: 1, area: { w: W, h: H, anchor: n.top ? 'tl' : 'bl', margin: 0 }, opacity: Math.max(n.opacity || 88, 88), hold: hold, els: els } };
+}
+
 function look(kind, n) {
+    if (kind === 'ticker') { return tickerLook(n); }
     var panel = kind === 'panel', els = [], pics = n.images, count = (pics[0] ? 1 : 0) + (pics[1] ? 1 : 0), hold = Math.max(1, Math.round(n.duration)), glow = -1;
     var W = panel ? 1760 : 1600, textW = panel ? W - 160 : W - 116 - count * 158, tSize = panel ? 80 : 46, bSize = panel ? 52 : 38;
     var head = n.title ? wrap(n.title, charsFor(textW, tSize), 1) : [], body = wrap(n.message || '', charsFor(textW, bSize), panel ? 4 : 2);

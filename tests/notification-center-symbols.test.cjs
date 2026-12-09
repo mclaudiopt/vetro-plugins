@@ -11,7 +11,7 @@ const create = require(path.join(folder, 'index.js'));
 const scene = require(path.join(folder, 'scene.js'));
 const names = Object.keys(pack).sort();
 
-test('the pack: names follow <group>-<thing>, every entry is a 96x96 palette PNG that decodes, and the Shard stays inside the installer limit of 20 files and 512 KB', () => {
+test('the pack: names follow <group>-<thing>, every entry is a 80x80 palette PNG that decodes, and the Shard stays inside the installer limit of 20 files and 512 KB', () => {
     assert.ok(names.length >= 45, 'pack has ' + names.length);
     let total = 0;
     for (const n of names) {
@@ -19,14 +19,14 @@ test('the pack: names follow <group>-<thing>, every entry is a 96x96 palette PNG
         const b = Buffer.from(pack[n], 'base64'); total += b.length;
         assert.ok(b.length < 4000, n + ' is ' + b.length + ' bytes');
         assert.deepEqual([...b.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10], n);
-        assert.equal(b.readUInt32BE(16), 96); assert.equal(b.readUInt32BE(20), 96); assert.equal(b[24], 8); assert.equal(b[25], 3, n + ' is a palette PNG (the helper reads it)');
+        assert.equal(b.readUInt32BE(16), 80); assert.equal(b.readUInt32BE(20), 80); assert.equal(b[24], 8); assert.equal(b[25], 3, n + ' is a palette PNG (the helper reads it)');
         let p = 8, pal = null, trns = null; const idat = [];
         while (p < b.length) { const len = b.readUInt32BE(p), type = b.toString('latin1', p + 4, p + 8); if (type === 'IDAT') idat.push(b.subarray(p + 8, p + 8 + len)); if (type === 'PLTE') pal = len / 3; if (type === 'tRNS') trns = b.subarray(p + 8, p + 8 + len); p += 12 + len; }
         assert.ok(pal > 1 && pal <= 256 && trns && trns.length === pal, n + ' palette and transparency');
         const raw = zlib.inflateSync(Buffer.concat(idat));
-        assert.equal(raw.length, (96 + 1) * 96, n);
-        const idx = Buffer.alloc(96 * 96);
-        for (let y = 0; y < 96; y++) for (let x = 0; x < 96; x++) { let v = raw[y * 97 + 1 + x]; if (raw[y * 97] === 2 && y) v = (v + idx[(y - 1) * 96 + x]) & 255; else if (raw[y * 97] > 2) assert.fail('unexpected filter'); idx[y * 96 + x] = v; }
+        assert.equal(raw.length, (80 + 1) * 80, n);
+        const idx = Buffer.alloc(80 * 80);
+        for (let y = 0; y < 80; y++) for (let x = 0; x < 80; x++) { let v = raw[y * 81 + 1 + x]; if (raw[y * 81] === 2 && y) v = (v + idx[(y - 1) * 80 + x]) & 255; else if (raw[y * 81] > 2) assert.fail('unexpected filter'); idx[y * 80 + x] = v; }
         let seen = 0, clear = 0;
         for (let i = 0; i < idx.length; i++) { const a = trns[idx[i]]; if (a > 200) seen++; else if (a === 0) clear++; }
         assert.ok(seen > 400 && clear > 400, n + ' must be a drawing on a transparent background');
@@ -85,7 +85,7 @@ async function withShard(fn) {
 
 test('GET symbols lists the pack and GET api documents it', () => withShard(async call => {
     const r = await call('GET', 'symbols');
-    assert.equal(r.code, 200); assert.deepEqual(r.json.builtin, names); assert.deepEqual(r.json.symbols, names); assert.deepEqual(r.json.custom, []); assert.equal(r.json.size, 96);
+    assert.equal(r.code, 200); assert.deepEqual(r.json.builtin, names); assert.deepEqual(r.json.symbols, names); assert.deepEqual(r.json.custom, []); assert.equal(r.json.size, 80);
     const api = (await call('GET', 'api')).json;
     assert.ok(api.features.includes('symbol'));
     assert.ok(api.endpoints.some(e => e.method === 'GET' && e.path === 'symbols'));
@@ -128,7 +128,7 @@ test('your own symbols: add, use as a picture, list, serve, replace, delete; bui
         setImmediate(() => { if (Buffer.isBuffer(body)) req.emit('data', body); else if (body != null) req.emit('data', Buffer.from(JSON.stringify(body))); req.emit('end'); });
     });
     let r = await c('POST', 'symbol-upload?name=my-club', png);
-    assert.equal(r.code, 200); assert.deepEqual([r.json.name, r.json.width, r.json.use], ['my-club', 96, 'symbol:my-club']);
+    assert.equal(r.code, 200); assert.deepEqual([r.json.name, r.json.width, r.json.use], ['my-club', 80, 'symbol:my-club']);
     r = await c('GET', 'symbols');
     assert.deepEqual(r.json.custom, ['my-club']); assert.ok(r.json.symbols.includes('my-club') && r.json.symbols.includes('wx-sun')); assert.deepEqual(r.json.builtin, names);
     r = await c('GET', 'symbol?name=my-club'); assert.equal(r.code, 200); assert.ok(Buffer.compare(Buffer.from(r.body), png) === 0);

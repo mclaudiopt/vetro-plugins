@@ -291,6 +291,9 @@ html[lang=pt] .checks::before { content: "Estado"; }
             <div class="dur"><input type="number" id="tdur" min="1000" max="60000" step="1000" value="8000"><span class="unit">ms</span></div></div>
             <div><span class="lab" id="pos-n" data-t="f_pos"></span>
             <div class="seg" id="tpos" role="group" aria-labelledby="pos-n"><button type="button" data-pos="top" data-t="pos_top"></button><button type="button" data-pos="bottom" data-t="pos_bottom"></button></div></div></div>
+            <div class="inl"><div><span class="lab" id="tkpos-n" data-t="f_tkpos"></span>
+            <div class="seg" id="tkpos" role="group" aria-labelledby="tkpos-n"><button type="button" data-pos="top" data-t="pos_top"></button><button type="button" data-pos="bottom" data-t="pos_bottom"></button></div></div>
+            <div><label class="lab" for="tksize" data-t="f_tksize"></label><div class="dur"><input type="number" id="tksize" min="24" max="72" step="2" value="46"><span class="unit">px</span></div></div></div>
             <div class="msg" id="pmsg"></div>
           </div>
           <div class="setgroup">
@@ -442,7 +445,7 @@ html[lang=pt] .checks::before { content: "Estado"; }
     o_queued: ["Queued", "Em fila"], o_shown: ["Shown", "Mostrado"], o_merged: ["Merged", "Juntado"], o_suppressed: ["Held (quiet hours)", "Retido (silêncio)"], o_replaced: ["Replaced", "Substituído"], o_expired: ["Expired", "Expirado"], o_failed: ["Failed", "Falhou"], o_rejected: ["Refused", "Recusado"], o_dropped: ["Dropped", "Descartado"], o_dismissed: ["Dismissed", "Retirado"],
     see_log: ["See in the log", "Ver no registo"], sending: ["Sending...", "A enviar..."],
     compose: ["Create my notice (advanced)", "Criar o meu aviso (avançado)"], f_title: ["Title (optional)", "Título (opcional)"], f_msg: ["Message", "Mensagem"], f_level: ["Kind", "Tipo"], info: ["Info", "Info"], warn: ["Warning", "Aviso"], alert: ["Alert", "Alerta"],
-    f_mode: ["Show as", "Mostrar como"], m_banner: ["Samsung", "Samsung"], m_full: ["Full screen", "Ecrã inteiro"], m_glass: ["Glass bar", "Barra de vidro"], m_panel: ["Panel", "Painel"],
+    f_mode: ["Show as", "Mostrar como"], m_banner: ["Samsung", "Samsung"], m_full: ["Full screen", "Ecrã inteiro"], m_glass: ["Glass bar", "Barra de vidro"], m_ticker: ["Ticker", "Ticker"], f_tkpos: ["Ticker position", "Posição do ticker"], f_tksize: ["Ticker letter size", "Tamanho da letra do ticker"], m_panel: ["Panel", "Painel"],
     f_sound: ["Sound", "Som"], no_sound: ["No sound", "Sem som"], f_image: ["Picture address (optional)", "Endereço da imagem (opcional)"], f_secs: ["Show for", "Mostrar durante"], send_mine: ["Send my notice", "Enviar o meu aviso"], need_msg: ["Write a message first.", "Escreve primeiro uma mensagem."],
     log: ["Log", "Registo"], f_all: ["All", "Todos"], f_shown: ["Shown", "Mostrados"], f_held: ["Held", "Retidos"], f_failed: ["Failed", "Falharam"], refresh: ["Refresh", "Atualizar"], log_none: ["Nothing sent in the last hour.", "Nada enviado na última hora."], notitle: ["Notice", "Aviso"],
     d_id: ["Id", "Id"], d_src: ["Sender", "Emissor"], d_cat: ["Category", "Categoria"], d_mode: ["Look", "Aspeto"], d_status: ["Status", "Estado"], d_reason: ["Reason", "Razão"], d_time: ["Date and time", "Data e hora"], col_time: ["Time", "Hora"], d_level: ["Level", "Nível"], d_dur: ["Duration", "Duração"], d_icon: ["Icon", "Ícone"], d_snd: ["Sound and volume", "Som e volume"], d_prio: ["Priority", "Prioridade"], d_high: ["Urgent", "Urgente"], d_img: ["Picture", "Imagem"], d_img2: ["Picture 2", "Imagem 2"], d_wall: ["Wallpaper", "Fundo"], d_stamp: ["Source time", "Hora da fonte"], d_count: ["Repeats merged", "Repetições juntadas"],
@@ -803,10 +806,14 @@ html[lang=pt] .checks::before { content: "Estado"; }
     act(this, api("play", { sound: ONE || SND[0] || "chime" }).then(function () { say("smsg", ""); }, fail("smsg"))).catch(function () {});
   });
   function paintPlain() {
-    var m = ST ? (ST.defaultMode === "overlay" ? "glass" : ST.defaultMode || "glass") : "glass", pos = ST && ST.overlayPosition || "bottom";
-    seg("tdef", ["banner", "full", "glass", "panel"].map(function (x) { return [x, tr("m_" + x)]; }), m, function (v) { put({ defaultMode: v }, "pmsg").then(paintPlain).catch(function () {}); });
+    var m = ST ? (ST.defaultMode === "overlay" ? "glass" : ST.defaultMode || "ticker") : "ticker", pos = ST && ST.overlayPosition || "bottom", tpos = ST && ST.tickerPosition || "top";
+    seg("tdef", ["ticker", "banner", "full", "glass", "panel"].map(function (x) { return [x, tr("m_" + x)]; }), m, function (v) { put({ defaultMode: v }, "pmsg").then(paintPlain).catch(function () {}); });
     Array.prototype.forEach.call($("tpos").children, function (b) { var on = b.getAttribute("data-pos") === pos; b.className = on ? "on" : ""; b.setAttribute("aria-pressed", on); });
+    Array.prototype.forEach.call($("tkpos").children, function (b) { var on = b.getAttribute("data-pos") === tpos; b.className = on ? "on" : ""; b.setAttribute("aria-pressed", on); });
+    $("tksize").value = ST && ST.tickerSize || 46;
   }
+  Array.prototype.forEach.call($("tkpos").children, function (b) { b.addEventListener("click", function () { put({ tickerPosition: this.getAttribute("data-pos") }, "pmsg").then(paintPlain).catch(function () {}); }); });
+  $("tksize").addEventListener("change", function () { put({ tickerSize: parseInt(this.value, 10) || 46 }, "pmsg").then(paintPlain).catch(function () {}); });
   Array.prototype.forEach.call($("tpos").children, function (b) { b.addEventListener("click", function () { put({ overlayPosition: this.getAttribute("data-pos") }, "pmsg").then(paintPlain).catch(function () {}); }); });
   $("tdur").addEventListener("change", function () { put({ overlayDuration: Math.round((parseInt(this.value, 10) || 8000) / 1000) }, "pmsg").catch(function () {}); });
   $("tbao").addEventListener("change", function () { put({ bannerAsOverlay: this.checked }, "amsg").catch(function () {}); });
@@ -885,7 +892,7 @@ html[lang=pt] .checks::before { content: "Estado"; }
   $("s_reset").addEventListener("click", function () {
     var btn = this;
     confirmHere(btn, tr("q_reset"), tr("b_reset"), function () {
-      act(btn, api("settings", { quiet: { enabled: false, from: "22:00", to: "07:00", allow: "alert" }, groupSeconds: 60, strict: false, soundVolume: 100, overlayOpacity: 88, defaultMode: "glass", bannerImageAsBar: false, overlayPosition: "bottom", overlayMotion: true, overlayDuration: 8, oneSound: "", bannerAsOverlay: false, soundDelayMs: 3000 })
+      act(btn, api("settings", { quiet: { enabled: false, from: "22:00", to: "07:00", allow: "alert" }, groupSeconds: 60, strict: false, soundVolume: 100, overlayOpacity: 88, defaultMode: "ticker", tickerPosition: "top", tickerSize: 46, bannerImageAsBar: false, overlayPosition: "bottom", overlayMotion: true, overlayDuration: 8, oneSound: "", bannerAsOverlay: false, soundDelayMs: 3000 })
         .then(function () { say("rmsg", tr("reset_done")); loadSettings(); }, fail("rmsg"))).catch(function () {});
     });
   });

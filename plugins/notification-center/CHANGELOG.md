@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.33.0
+
+- **Marquee (prototype):** a scene `text` can have `anim` `{t:'marquee', v, gap, n, at}`: the text runs from the right to the left inside its own strip (the helper clips it to `x,y,w,h`), like a news ticker. Text up to 300 characters, at most 1 marquee per scene, at most 60 s, no endless loop. The Shard and the helper check the same rules; the hub still knows no subject. Not tried on a TV yet.
+
 ## 0.32.5
 
 - **Smoother helper (test build):** the screen helper draws smooth animations with `ecore_animator`, looks at the job file every 0.1 s, starts with the Shard at lower priority, and reports job-to-frame time and fps in `GET status` (`helper`).

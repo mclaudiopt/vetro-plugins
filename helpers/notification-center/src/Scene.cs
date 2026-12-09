@@ -10,7 +10,7 @@ using System.Text.Json;
 
 internal static partial class NcOverlay
 {
-    internal const int MaxElements = 40, MaxAnimated = 12, MaxImages = 3, MaxScene = 4096, MaxText = 64, MaxJob = 16384, ScreenW = 1920, ScreenH = 1080;
+    internal const int MaxElements = 40, MaxAnimated = 12, MaxImages = 3, MaxScene = 4096, MaxText = 64, MaxMarqueeText = 300, MaxMarquee = 60, MaxJob = 16384, ScreenW = 1920, ScreenH = 1080;
     internal const int MinVideoW = 64, MaxVideoW = 640, MinVideoH = 36, MaxVideoH = 360, MaxVideoUrl = 200;
 
     // A live video address: rtsp://, http:// or https:// and only characters that mean nothing to a shell or a pipeline description (the same rule as scene.js).
@@ -56,6 +56,9 @@ internal static partial class NcOverlay
         public int AKind, ANum = 1, AFrom;
         public double AD = 0.6, AAt, AAmp, ADist = 120, ALift;
         public bool AOut;
+        // marquee (AKind 4): speed in px/s, gap in px between the end of the text and its next start; TextW = width of the text (measured by the drawing code; 0 = not measured, then EstWidth)
+        public double AV = 120, AGap = 80, TextW;
+        public IntPtr Clip;                 // marquee: the rectangle (the strip, w x h) that cuts the text
         public IntPtr Obj;                  // drawing state (Marker.cs)
         public bool Shown, Pulsing, Baked;
         public int BX, BY, BW, BH;          // where the object was built
@@ -180,6 +183,9 @@ internal static partial class NcOverlay
         if (videos > 1) { err = "more than 1 video"; return null; }
         s.HasVideo = videos == 1;
         if (animated > MaxAnimated) { err = "more than " + MaxAnimated + " animated elements"; return null; }
+        int marquees = 0;
+        foreach (Elem e in s.Els) if (e.AKind == 4) marquees++;
+        if (marquees > 1) { err = "more than 1 marquee"; return null; }
         return s;
     }
 
@@ -210,7 +216,7 @@ internal static partial class NcOverlay
                 case "v":
                     hv = true;
                     el.Text = p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() : null;
-                    if (el.Text == null || el.Text.Length < 1 || el.Text.Length > MaxText) { err = "v must be 1-" + MaxText + " characters"; return null; }
+                    if (el.Text == null || el.Text.Length < 1 || el.Text.Length > MaxMarqueeText) { err = "v must be 1-" + MaxText + " characters"; return null; }
                     foreach (char ch in el.Text) if (ch < ' ' || ch == '\u007f') { err = "v has a control character"; return null; }
                     break;
                 case "al":
@@ -253,6 +259,10 @@ internal static partial class NcOverlay
             if (el.Src == 0) { err = "src must be image, image2 or image3"; return null; }
         }
         if (el.AKind == 1 && el.Kind == 1) { err = "pop is not for text"; return null; }
+        if (el.AKind == 4 && el.Kind != 1) { err = "marquee is for text only"; return null; }
+        if (el.Kind == 1 && el.AKind != 4 && el.Text != null && el.Text.Length > MaxText) { err = "v must be 1-" + MaxText + " characters"; return null; }
+        if (el.AKind == 4 && seen.Contains("al") && el.Align != -1) { err = "al of a marquee must be l"; return null; }
+        if (el.AKind == 4 && MarqueeRaw(el) > MaxMarquee) { err = "marquee longer than " + MaxMarquee + " s (estimated from the text length)"; return null; }
         if (el.AOut && el.Until < el.AAt + 2 * el.AD) { err = "anim.out needs until after the slide in"; return null; }
         if (!hx || !hy || !hw || !hh) { err = "needs x, y, w and h"; return null; }
         if (el.X + el.W > s.W || el.Y + el.H > s.H) { err = "outside the area"; return null; }
@@ -273,6 +283,8 @@ internal static partial class NcOverlay
         return el;
     }
 
+    // marquee: {"t":"marquee","v":40-400 px/s (120),"gap":0-400 px (80),"n":1-5 laps (1),"at":0-60 s (0)}: only for a text with a width w (the strip). The text comes in at the right edge of the strip and runs
+    // to the left until it has left (width of the text + w px), then waits gap px and starts again; n laps, at most MaxMarquee seconds in all. The strip cuts the text (Draw.cs). Text up to 300 characters, left to right only.
     // anim: {"t":"pop|slide|bounce","d":0.2-3 (0.6),"at":0-60 (0)} plus, for pop and bounce, "n":1-5 (1) and "amp" (pop 1.05-2 = 1.4; bounce 4-100 px = 20),
     // for slide "from":"l|r|t|b" (l) and "dist":10-400 px (120). Pop is not for text (it cannot be scaled). d x n at most 10 s.
     private static bool ParseAnim(JsonElement a, Elem el, out string err)
@@ -286,8 +298,8 @@ internal static partial class NcOverlay
             if (!seen.Add(q.Name)) { err = "duplicate key anim." + q.Name; return false; }
             if (q.Name == "t") kind = q.Value.ValueKind == JsonValueKind.String ? q.Value.GetString() : null;
         }
-        el.AKind = kind == "pop" ? 1 : kind == "slide" ? 2 : kind == "bounce" ? 3 : 0;
-        if (el.AKind == 0) { err = "anim.t must be pop, slide or bounce"; return false; }
+        el.AKind = kind == "pop" ? 1 : kind == "slide" ? 2 : kind == "bounce" ? 3 : kind == "marquee" ? 4 : 0;
+        if (el.AKind == 0) { err = "anim.t must be pop, slide, bounce or marquee"; return false; }
         if (el.AKind == 1 && el.Kind == 1) { err = "pop is not for text"; return false; }
         el.AAmp = el.AKind == 1 ? 1.4 : 20;
         foreach (JsonProperty q in a.EnumerateObject())
@@ -296,7 +308,9 @@ internal static partial class NcOverlay
             switch (q.Name)
             {
                 case "t": break;
-                case "d": ok = Num(q.Value, 0.2, 3, out el.AD); break;
+                case "d": ok = el.AKind != 4 && Num(q.Value, 0.2, 3, out el.AD); break;
+                case "v": ok = el.AKind == 4 && Num(q.Value, 40, 400, out el.AV); break;
+                case "gap": ok = el.AKind == 4 && Num(q.Value, 0, 400, out el.AGap); break;
                 case "at": ok = Num(q.Value, 0, 60, out el.AAt); break;
                 case "n": ok = el.AKind != 2 && Int(q.Value, 1, 5, out el.ANum); break;
                 case "amp": ok = el.AKind == 1 ? Num(q.Value, 1.05, 2, out el.AAmp) : el.AKind == 3 && Num(q.Value, 4, 100, out el.AAmp); break;
@@ -309,7 +323,7 @@ internal static partial class NcOverlay
             if (!ok) { err = "anim." + q.Name; return false; }
         }
         el.AFrom = from == "r" ? 1 : from == "t" ? 2 : from == "b" ? 3 : 0;
-        if (el.AD * el.ANum > 10) { err = "anim longer than 10 s"; return false; }
+        if (el.AKind != 4 && el.AD * el.ANum > 10) { err = "anim longer than 10 s"; return false; }
         return true;
     }
 
@@ -484,6 +498,13 @@ internal static partial class NcOverlay
         dx = 0; dy = 0; sc = 1; hide = false;
         if (e.AKind == 0) return;
         double el = t - e.AAt;
+        if (e.AKind == 4)
+        {
+            // from the right edge of the strip (dx = w) to the left; each lap lasts (text + w + gap) / v, hidden before `at` and after the end
+            if (el < 0 || el >= MarqueeTotal(e)) { hide = true; return; }
+            dx = e.W - e.AV * (el % MarqueeLap(e));
+            return;
+        }
         if (e.AKind == 2)
         {
             if (el < 0) { hide = true; return; }
@@ -497,7 +518,14 @@ internal static partial class NcOverlay
         if (e.AKind == 1) { sc = 1 + (e.AAmp - 1) * Math.Sin(Math.PI * u); dy = -e.ALift * Math.Sin(Math.PI * u); } else dy = -e.AAmp * Math.Abs(Math.Sin(Math.PI * u));
     }
 
-    internal static double AnimEnd(Elem e) { return e.AKind == 0 ? 0 : e.AAt + (e.AKind == 2 ? e.AD : e.AD * e.ANum); }
+    // The width of a text before it is measured: 0.55 em a character (scene.js uses the same rule to refuse a marquee that would last more than MaxMarquee seconds).
+    internal static double EstWidth(Elem e) { return e.Text.Length * e.Size * 0.55; }
+    internal static double MarqueeWidth(Elem e) { return e.TextW > 0 ? e.TextW : EstWidth(e); }
+    internal static double MarqueeLap(Elem e) { return (MarqueeWidth(e) + e.W + e.AGap) / e.AV; }
+    internal static double MarqueeRaw(Elem e) { return MarqueeLap(e) * e.ANum; }
+    internal static double MarqueeTotal(Elem e) { return Math.Min(MaxMarquee, MarqueeRaw(e)); }
+
+    internal static double AnimEnd(Elem e) { return e.AKind == 0 ? 0 : e.AAt + (e.AKind == 2 ? e.AD : e.AKind == 4 ? MarqueeTotal(e) : e.AD * e.ANum); }
     internal static bool Moving(Elem e, double t) { return e.AKind != 0 && Visible(e, t) && (t < AnimEnd(e) || (e.AOut && t > e.Until - e.AD)); }
 
     // A slow swell (a cosine: 0 at the start, up to the pulse colour, and back), only while it pulses.

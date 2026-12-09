@@ -3,7 +3,7 @@
 // The hub knows no subject: a scene is boxes, text and up to three pictures that a Shard describes; the hub checks it, queues it and has the helper draw it. ES5.
 // A scene may also hold one live video (element `video`, only in the corner lane): the helper plays the URL in the rectangle; the pipeline is fixed in the helper, the scene gives only the address and the size.
 // Format v1 (at most 4096 bytes), strict: an unknown key, a wrong type or a value outside its limit refuses the whole scene (nothing is corrected).
-var LIMITS = { version: 1, animated: 12, elements: 40, images: 3, bytes: 4096, text: 64, screenW: 1920, screenH: 1080, margin: 200, video: { lane: 'corner', count: 1, minW: 64, maxW: 640, minH: 36, maxH: 360, url: 200 } };
+var LIMITS = { version: 1, animated: 12, elements: 40, images: 3, bytes: 4096, text: 64, marqueeText: 300, marquee: 60, screenW: 1920, screenH: 1080, margin: 200, video: { lane: 'corner', count: 1, minW: 64, maxW: 640, minH: 36, maxH: 360, url: 200 } };
 var ANCHORS = ['tl', 'tr', 'bl', 'br', 'bc', 'tc', 'cc'], ALIGNS = ['l', 'c', 'r'], SRCS = ['image', 'image2', 'image3'], LANE_NAMES = ['bar', 'corner', 'panel'];
 
 function isInt(v, lo, hi) { return typeof v === 'number' && v % 1 === 0 && v >= lo && v <= hi; }
@@ -15,11 +15,23 @@ function videoUrl(v) { return typeof v === 'string' && v.length <= LIMITS.video.
 function videoOf(scene) { var i; if (scene && Array.isArray(scene.els)) { for (i = 0; i < scene.els.length; i += 1) { if (scene.els[i] && scene.els[i].t === 'video') { return scene.els[i]; } } } return null; }
 function only(o, keys) { var k; for (k in o) { if (Object.prototype.hasOwnProperty.call(o, k) && keys.indexOf(k) < 0) { return k; } } return ''; }
 
+// What a marquee lasts, estimated from the text length (0.55 em a character, as the helper does before it has measured): (text + w + gap) / v x n. The helper cuts it at LIMITS.marquee seconds anyway.
+function marqueeSeconds(e) { var a = e.anim; return (e.v.length * (e.s === undefined ? 30 : e.s) * 0.55 + e.w + (a.gap === undefined ? 80 : a.gap)) / (a.v === undefined ? 120 : a.v) * (a.n === undefined ? 1 : a.n); }
+
 function anim(a, t) {
     var k, kind;
     if (!isObj(a)) { return 'anim must be an object'; }
     kind = a.t;
-    if (kind !== 'pop' && kind !== 'slide' && kind !== 'bounce') { return 'anim.t must be pop, slide or bounce'; }
+    if (kind !== 'pop' && kind !== 'slide' && kind !== 'bounce' && kind !== 'marquee') { return 'anim.t must be pop, slide, bounce or marquee'; }
+    if (kind === 'marquee') {
+        if (t !== 'text') { return 'marquee is for text only'; }
+        if ((k = only(a, ['t', 'v', 'gap', 'n', 'at']))) { return 'anim.' + k; }
+        if (a.v !== undefined && !isNum(a.v, 40, 400)) { return 'anim.v'; }
+        if (a.gap !== undefined && !isNum(a.gap, 0, 400)) { return 'anim.gap'; }
+        if (a.n !== undefined && !isInt(a.n, 1, 5)) { return 'anim.n'; }
+        if (a.at !== undefined && !isNum(a.at, 0, 60)) { return 'anim.at'; }
+        return '';
+    }
     if (kind === 'pop' && t === 'text') { return 'pop is not for text'; }
     if ((k = only(a, kind === 'slide' ? ['t', 'd', 'at', 'from', 'dist', 'out'] : kind === 'pop' ? ['t', 'd', 'at', 'n', 'amp', 'lift'] : ['t', 'd', 'at', 'n', 'amp']))) { return 'anim.' + k; }
     if (a.lift !== undefined && !isNum(a.lift, 0, 60)) { return 'anim.lift'; }
@@ -35,7 +47,7 @@ function anim(a, t) {
 }
 
 function element(e, area, state, lane) {
-    var k, t;
+    var k, t, marquee;
     if (!isObj(e)) { return 'must be an object'; }
     t = e.t;
     if (t !== 'box' && t !== 'text' && t !== 'img' && t !== 'video') { return 't must be box, text, img or video'; }
@@ -61,10 +73,17 @@ function element(e, area, state, lane) {
         if (e.pulse.n !== undefined && !isNum(e.pulse.n, 0.5, 3600)) { return 'pulse.n'; }
     }
     if (t === 'text') {
-        if (typeof e.v !== 'string' || e.v.length < 1 || e.v.length > LIMITS.text) { return 'v must be 1-' + LIMITS.text + ' characters'; }
+        marquee = isObj(e.anim) && e.anim.t === 'marquee';
+        if (typeof e.v !== 'string' || e.v.length < 1 || e.v.length > (marquee ? LIMITS.marqueeText : LIMITS.text)) { return 'v must be 1-' + (marquee ? LIMITS.marqueeText : LIMITS.text) + ' characters'; }
         if (/[\x00-\x1f\x7f]/.test(e.v)) { return 'v has a control character'; }
         if (e.s !== undefined && !isInt(e.s, 8, 120)) { return 's'; }
         if (e.al !== undefined && ALIGNS.indexOf(e.al) < 0) { return 'al'; }
+        if (marquee) {
+            if (e.al !== undefined && e.al !== 'l') { return 'al of a marquee must be l'; }
+            state.marquee += 1;
+            if (state.marquee > 1) { return 'more than 1 marquee'; }
+            if (marqueeSeconds(e) > LIMITS.marquee) { return 'marquee longer than ' + LIMITS.marquee + ' s (estimated from the text length)'; }
+        }
     }
     if (t === 'video') {
         if (lane !== LIMITS.video.lane) { return 'video is only for the ' + LIMITS.video.lane + ' lane'; }
@@ -83,7 +102,7 @@ function element(e, area, state, lane) {
 }
 
 function validate(scene, lane) {
-    var k, i, bytes, area, wide, err, margin, state = { images: 0, animated: 0, video: 0 };
+    var k, i, bytes, area, wide, err, margin, state = { images: 0, animated: 0, video: 0, marquee: 0 };
     if (!isObj(scene)) { return { ok: false, error: 'scene must be an object' }; }
     try { bytes = Buffer.byteLength(JSON.stringify(scene), 'utf8'); } catch (e) { return { ok: false, error: 'not JSON' }; }
     if (bytes > LIMITS.bytes) { return { ok: false, error: 'scene over ' + LIMITS.bytes + ' bytes' }; }

@@ -34,6 +34,8 @@ internal static partial class NcOverlay
     [DllImport(Evas)] private static extern void evas_object_resize(IntPtr obj, int w, int h);
     [DllImport(Evas)] private static extern void evas_object_show(IntPtr obj);
     [DllImport(Evas)] private static extern void evas_object_hide(IntPtr obj);
+    [DllImport(Evas)] private static extern IntPtr evas_object_rectangle_add(IntPtr evas);
+    [DllImport(Evas)] private static extern void evas_object_clip_set(IntPtr obj, IntPtr clip);
     [DllImport(Evas)] private static extern void evas_object_del(IntPtr obj);
     [DllImport(Ecore)] private static extern IntPtr ecore_timer_add(double seconds, TaskCb cb, IntPtr data);
     [DllImport(Ecore)] private static extern void ecore_timer_interval_set(IntPtr timer, double seconds);
@@ -225,10 +227,27 @@ internal static partial class NcOverlay
         if (e.Kind != 1) { evas_object_resize(e.Obj, nw, nh); evas_object_image_fill_set(e.Obj, 0, 0, nw, nh); }
         e.LDx = dx; e.LDy = dy; e.LSc = sc;
     }
+    private static void MakeClip(Lane l, Elem e)
+    {
+        IntPtr c = evas_object_rectangle_add(l.EvasCanvas);
+        evas_object_color_set(c, 255, 255, 255, 255);
+        evas_object_move(c, e.X, e.Y);
+        evas_object_resize(c, e.W, e.H);
+        evas_object_show(c);
+        evas_object_clip_set(e.Obj, c);
+        e.Clip = c;
+    }
     private static void PlaceText(Elem e)
     {
         IntPtr o = e.Obj;
         evas_object_text_text_set(o, e.Text);
+        if (e.AKind == 4)
+        {
+            e.TextW = evas_object_text_horiz_advance_get(o);
+            e.BX = e.X; e.BY = e.Y + (int)((e.H - 1.18 * e.Size) / 2);
+            evas_object_move(o, e.BX, e.BY);
+            return;
+        }
         for (int n = e.Text.Length - 1; n > 0 && evas_object_text_horiz_advance_get(o) > e.W; n--) evas_object_text_text_set(o, e.Text.Substring(0, n) + "…");
         int adv = evas_object_text_horiz_advance_get(o), dx = e.Align < 0 ? 0 : e.Align > 0 ? e.W - adv : (e.W - adv) / 2;
         e.BX = e.X + Math.Max(0, dx); e.BY = e.Y + (int)((e.H - 1.18 * e.Size) / 2);
@@ -246,10 +265,10 @@ internal static partial class NcOverlay
         _mems = l.Mems;
         foreach (Elem e in l.Scene.Els)
         {
-            e.Obj = IntPtr.Zero; e.Shown = false; e.Pulsing = false; e.LDx = 0; e.LDy = 0; e.LSc = 1; e.Baked = false; e.Video = null;
+            e.Obj = IntPtr.Zero; e.Clip = IntPtr.Zero; e.TextW = 0; e.Shown = false; e.Pulsing = false; e.LDx = 0; e.LDy = 0; e.LSc = 1; e.Baked = false; e.Video = null;
             if (e.Kind == 0 && (e.R > 0 || e.C2 >= 0 || e.Edge >= 0)) { _cur = IntPtr.Zero; Rounded(l.EvasCanvas, e); e.Baked = true; e.Obj = _cur; e.BX = e.X; e.BY = e.Y; e.BW = e.W; e.BH = e.H; }
             else if (e.Kind == 0) { e.Obj = Box(l.EvasCanvas, e.X, e.Y, e.W, e.H); e.BX = e.X; e.BY = e.Y; e.BW = e.W; e.BH = e.H; }
-            else if (e.Kind == 1) { e.Obj = evas_object_text_add(l.EvasCanvas); evas_object_text_font_set(e.Obj, "SamsungOne", e.Size); PlaceText(e); }
+            else if (e.Kind == 1) { e.Obj = evas_object_text_add(l.EvasCanvas); evas_object_text_font_set(e.Obj, "SamsungOne", e.Size); PlaceText(e); if (e.AKind == 4) MakeClip(l, e); }
             else if (e.Kind == 3)
             {
                 Cam c = new Cam();
@@ -307,6 +326,7 @@ internal static partial class NcOverlay
         if (l.Scene == null) return;
         HaltVideo(l);
         foreach (Elem e in l.Scene.Els) if (e.Obj != IntPtr.Zero) evas_object_del(e.Obj);
+        foreach (Elem e in l.Scene.Els) if (e.Clip != IntPtr.Zero) { evas_object_del(e.Clip); e.Clip = IntPtr.Zero; }
         foreach (Elem e in l.Scene.Els) if (e.Video != null) { e.Video.Free(); e.Video = null; }
         l.VideoState = "";
         if (l.Runner != IntPtr.Zero) { evas_object_del(l.Runner); l.Runner = IntPtr.Zero; }

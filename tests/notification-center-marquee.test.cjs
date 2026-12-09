@@ -1,0 +1,68 @@
+'use strict';
+// Marquee (0.33.0): anim.t 'marquee' on a text, checked by scene.js and by the shipped helper (same rules; the helper is run with --check and --sim, no TV).
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs'), os = require('os'), path = require('path'), zlib = require('zlib'), cp = require('child_process');
+
+const folder = path.join(__dirname, '../plugins/notification-center');
+const scene = require(path.join(folder, 'scene.js'));
+const strip = (anim, over) => Object.assign({t: 'text', x: 0, y: 0, w: 200, h: 30, c: 'ffffff', s: 20, v: 'AAAAAAAAAA', anim}, over || {});
+const wrap = (...els) => ({area: {w: 400, h: 100}, hold: 30, els});
+const bad = (s) => { const r = scene.validate(s); assert.equal(r.ok, false, JSON.stringify(s)); return r.error; };
+
+test('scene.js accepts a marquee and its defaults, text up to 300 characters, and publishes the limits', () => {
+    assert.equal(scene.validate(wrap(strip({t: 'marquee'}))).ok, true);
+    assert.equal(scene.validate(wrap(strip({t: 'marquee', v: 40, gap: 0, n: 5, at: 60}, {s: 8, v: 'x'}))).ok, true);
+    assert.equal(scene.validate(wrap(strip({t: 'marquee', v: 400, gap: 400, n: 1, at: 0}, {v: 'x'.repeat(300), s: 8}))).ok, true);
+    assert.equal(scene.LIMITS.marqueeText, 300); assert.equal(scene.LIMITS.marquee, 60);
+    // a text without a marquee keeps its 64 characters
+    assert.match(bad(wrap(strip(undefined, {v: 'x'.repeat(65), anim: undefined}))), /v must be 1-64/);
+    assert.match(bad(wrap(strip({t: 'marquee'}, {v: 'x'.repeat(301)}))), /v must be 1-300/);
+});
+
+test('scene.js refuses a bad marquee: wrong element, keys, ranges, more than one, alignment, longer than 60 s', () => {
+    assert.match(bad(wrap({t: 'box', x: 0, y: 0, w: 10, h: 10, c: 'ffffff', anim: {t: 'marquee'}})), /marquee is for text only/);
+    assert.match(bad(wrap(strip({t: 'marquee', d: 1}))), /anim\.d/);
+    assert.match(bad(wrap(strip({t: 'marquee', amp: 20}))), /anim\.amp/);
+    assert.match(bad(wrap(strip({t: 'marquee', from: 'l'}))), /anim\.from/);
+    assert.match(bad(wrap(strip({t: 'marquee', out: true}))), /anim\.out/);
+    for (const [k, v] of [['v', 39], ['v', 401], ['v', '100'], ['gap', -1], ['gap', 401], ['n', 0], ['n', 6], ['n', 1.5], ['at', -1], ['at', 61]]) assert.match(bad(wrap(strip({t: 'marquee', [k]: v}))), new RegExp('anim\.' + k + '$'), k + '=' + v);
+    assert.match(bad(wrap(strip({t: 'marquee'}), strip({t: 'marquee'}, {y: 40}))), /more than 1 marquee/);
+    assert.match(bad(wrap(strip({t: 'marquee'}, {al: 'r'}))), /al of a marquee/);
+    assert.match(bad(wrap(strip({t: 'marquee'}, {al: 'c'}))), /al of a marquee/);
+    assert.equal(scene.validate(wrap(strip({t: 'marquee'}, {al: 'l'}))).ok, true);
+    // (300 x 0.55 x 120 + 400 + 400) / 40 = well over 60 s
+    assert.match(bad(wrap(strip({t: 'marquee', v: 40, gap: 400}, {v: 'x'.repeat(300), s: 120, w: 400}))), /longer than 60 s/);
+    assert.match(bad(wrap(strip({t: 'marquee', v: 40, n: 5}, {v: 'x'.repeat(40)}))), /longer than 60 s/);
+    // a marquee still counts as animated (12 at most)
+    const els = []; for (let i = 0; i < 11; i += 1) els.push({t: 'box', x: 0, y: 0, w: 10, h: 10, c: 'ffffff', anim: {t: 'bounce'}});
+    assert.equal(scene.validate(wrap(...els, strip({t: 'marquee'}))).ok, true);
+    assert.match(bad(wrap(...els, {t: 'box', x: 0, y: 0, w: 10, h: 10, c: 'ffffff', anim: {t: 'bounce'}}, strip({t: 'marquee'}))), /more than 12 animated/);
+});
+
+test('the shipped helper has the same rules and the simulated motion is the contract', {skip: !(() => { try { return cp.spawnSync('dotnet', ['--version']).status === 0; } catch (e) { return false; } })() && 'no dotnet here'}, () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nc-marquee-'));
+    fs.writeFileSync(path.join(dir, 'ncoverlay.dll'), zlib.gunzipSync(Buffer.from(fs.readFileSync(path.join(folder, 'overlay', 'ncoverlay.dll.b64'), 'ascii'), 'base64')));
+    fs.writeFileSync(path.join(dir, 'ncoverlay.runtimeconfig.json'), '{"runtimeOptions":{"tfm":"netcoreapp3.1","framework":{"name":"Microsoft.NETCore.App","version":"3.1.0"}}}');
+    const dll = path.join(dir, 'ncoverlay.dll'), job = path.join(dir, 'job.json');
+    const put = s => fs.writeFileSync(job, JSON.stringify({cmd: 'show', seconds: 600, lanes: {bar: {id: 'm', images: {}, scene: s}}}) + '\n');
+    const check = s => { put(s); const r = cp.spawnSync('dotnet', [dll, '--check', job], {encoding: 'utf8'}); return {code: r.status, out: String(r.stdout).trim()}; };
+    const sim = (s, times) => { put(s); return cp.spawnSync('dotnet', [dll, '--sim', job, 'bar'].concat(times.map(String)), {encoding: 'utf8'}).stdout.split('\n').filter(Boolean).map(l => l.split(' ')[2]); };
+    // same verdicts as scene.js
+    const good = [wrap(strip({t: 'marquee'})), wrap(strip({t: 'marquee', v: 40, gap: 0, n: 5, at: 60}, {s: 8, v: 'x'})), wrap(strip({t: 'marquee'}, {v: 'x'.repeat(300), s: 8})), wrap(strip({t: 'marquee'}, {al: 'l'}))];
+    for (const s of good) { assert.equal(scene.validate(s).ok, true); const r = check(s); assert.equal(r.code, 0, r.out); }
+    const refused = [
+        wrap({t: 'box', x: 0, y: 0, w: 10, h: 10, c: 'ffffff', anim: {t: 'marquee'}}), wrap(strip({t: 'marquee', d: 1})), wrap(strip({t: 'marquee', amp: 20})), wrap(strip({t: 'marquee', from: 'l'})), wrap(strip({t: 'marquee', out: true})),
+        wrap(strip({t: 'marquee', v: 39})), wrap(strip({t: 'marquee', v: 401})), wrap(strip({t: 'marquee', gap: -1})), wrap(strip({t: 'marquee', gap: 401})), wrap(strip({t: 'marquee', n: 0})), wrap(strip({t: 'marquee', n: 6})), wrap(strip({t: 'marquee', at: 61})),
+        wrap(strip({t: 'marquee'}), strip({t: 'marquee'}, {y: 40})), wrap(strip({t: 'marquee'}, {al: 'r'})), wrap(strip({t: 'marquee'}, {al: 'c'})), wrap(strip({t: 'marquee'}, {v: 'x'.repeat(301)})), wrap(strip(undefined, {v: 'x'.repeat(65), anim: undefined})),
+        wrap(strip({t: 'marquee', v: 40, gap: 400}, {v: 'x'.repeat(300), s: 120, w: 400})), wrap(strip({t: 'marquee', v: 40, n: 5}, {v: 'x'.repeat(40)}))
+    ];
+    for (const s of refused) { assert.equal(scene.validate(s).ok, false, JSON.stringify(s)); const r = check(s); assert.equal(r.code, 3, JSON.stringify(s) + ' ' + r.out); assert.match(r.out, /^error\|/); }
+    // motion (text estimated at 0.55 x 20 x 10 = 110 px; strip w 200; gap 50; 100 px/s: a lap lasts (110 + 200 + 50) / 100 = 3.6 s; 2 laps = 7.2 s)
+    const m = (anim, over) => wrap(strip(Object.assign({t: 'marquee', v: 100, gap: 50, n: 2}, anim), over));
+    assert.deepEqual(sim(m(), [0, 1, 2, 3.5, 3.6, 4.6, 7.1, 7.2, 9]), ['ffffff@200.0,0.0,1.00', 'ffffff@100.0,0.0,1.00', 'ffffff@0.0,0.0,1.00', 'ffffff@-150.0,0.0,1.00', 'ffffff@200.0,0.0,1.00', 'ffffff@100.0,0.0,1.00', 'ffffff@-150.0,0.0,1.00', '-', '-']);
+    // `at` waits (hidden), the first lap starts then
+    assert.deepEqual(sim(m({at: 2, n: 1}), [0, 1.9, 2, 3, 5.5, 5.7]), ['-', '-', 'ffffff@200.0,0.0,1.00', 'ffffff@100.0,0.0,1.00', 'ffffff@-150.0,0.0,1.00', '-']);
+    // the end of the whole run is capped at 60 s (a long text that the estimate lets through is stopped by the helper at the real width); the default speed is 120 px/s
+    assert.deepEqual(sim(wrap(strip({t: 'marquee', gap: 0}, {v: 'x'.repeat(10)})), [0, 1]), ['ffffff@200.0,0.0,1.00', 'ffffff@80.0,0.0,1.00']);
+});

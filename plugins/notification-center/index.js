@@ -580,7 +580,8 @@ module.exports = function (ctx) {
     function sceneShow(note, spec) {
         if (!overlayAvailable()) { return 'unavailable'; }
         if (!overlayInstall()) { return 'error'; }
-        var item = { id: note.id, key: note.replace ? note.source + '/' + note.replace : '', priority: note.priority, show: spec.show, ttl: Math.max(1, (note.expires - Date.now()) / 1000 * (barSecondMs > 0 ? 1000 / barSecondMs : 1)), scene: spec.scene, data: { urls: spec.urls, build: spec.build, lane: spec.lane, source: note.source, video: !!sceneLib.videoOf(spec.scene) } };
+        // a high one waits for the high ones before it, so it must not expire after the usual 30 s in the queue (unless the sender set a ttl)
+        var item = { id: note.id, key: note.replace ? note.source + '/' + note.replace : '', priority: note.priority, show: spec.show, ttl: Math.max(note.priority === 'high' && !note.ownTtl ? 180 : 1, (note.expires - Date.now()) / 1000 * (barSecondMs > 0 ? 1000 / barSecondMs : 1)), scene: spec.scene, data: { urls: spec.urls, build: spec.build, lane: spec.lane, source: note.source, video: !!sceneLib.videoOf(spec.scene) } };
         if (barSecondMs <= 0) { sceneLib.remove(lanes, function (it) { return it.data.lane === spec.lane; }); }
         sceneLib.offer(lanes, spec.lane, item, laneClock()).forEach(function (id) { setStatus(id, 'replaced'); });
         laneStep();
@@ -1271,7 +1272,7 @@ module.exports = function (ctx) {
                 replace: clean(b.replace, 40),
                 sound: !rules.hasSound(b.sound) ? '' : (rules.hasSound(settings.oneSound) ? settings.oneSound : b.sound),
                 volume: soundVolume(b.volume),
-                expires: Date.now() + secs * 1000
+                expires: Date.now() + secs * 1000, ownTtl: ttl >= 1
             };
             var entry = { id: note.id, title: note.title, message: note.message, level: note.level, mode: note.mode, duration: note.duration, icon: note.icon, image: note.image, image2: note.image2, highlight: note.highlight, wallpaper: note.wallpaper, theme: note.theme, priority: note.priority, action: note.action ? note.action.label : '', source: source, category: category, status: 'queued', reason: '', sound: note.sound, volume: note.volume, at: Date.now() };
             var effective = { mode: note.mode, sound: note.sound, volume: note.volume || 100, duration: note.duration };

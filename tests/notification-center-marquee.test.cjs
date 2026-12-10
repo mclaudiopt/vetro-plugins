@@ -136,3 +136,16 @@ test('the helper takes a ticker off just after its text has gone (fx.tail), not 
     assert.deepEqual(sim({tail: 0.3}, [1, 3.4, 4.5]), ['f=1.00', 'f=1.00', 'f=0.00']);
     assert.deepEqual(sim({}, [1, 4.5, 20]), ['f=1.00', 'f=1.00', 'f=1.00'], 'without tail the hold (30 s) rules');
 });
+
+test('a high notice never cuts another high one: they run one after the other; a high one still takes over a normal one', () => {
+    const h = scene.create();
+    const put = (id, priority) => { scene.offer(h, 'bar', {id, priority, show: 10, ttl: 600, data: {}}, 0); scene.step(h, 0); };
+    put('n', ''); put('h1', 'high');
+    assert.equal(h.lanes.bar.cur.id, 'h1', 'high takes the lane from a normal one');
+    put('h2', 'high'); put('h3', 'high');
+    assert.equal(h.lanes.bar.cur.id, 'h1', 'the high one on screen stays');
+    assert.deepEqual(h.lanes.bar.queue.map(i => i.id), ['h2', 'h3', 'n']);
+    scene.step(h, 10); assert.equal(h.lanes.bar.cur.id, 'h2');
+    scene.step(h, 20); assert.equal(h.lanes.bar.cur.id, 'h3');
+    scene.step(h, 30); assert.equal(h.lanes.bar.cur.id, 'n');
+});

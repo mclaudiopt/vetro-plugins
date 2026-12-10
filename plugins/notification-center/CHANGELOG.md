@@ -2,6 +2,9 @@
 
 ## 0.34.1
 
+- **High priority waits for high priority:** a new `high` notice no longer takes the lane from another `high` one (its text was cut); it comes next and does not expire in the queue for 3 minutes. It still takes the lane from a normal one.
+- **Ticker line:** the 8 px bar in the level colour is now a thin soft grey line.
+
 - **Closes when the text ends:** the helper, which knows the real width, takes a ticker off just after its text has gone (the hub's longer estimate stays as the upper bound).
 - **Frame timing:** `GET status` `helper` now counts late frames (`late`, `veryLate`).
 - **Ticker no longer leaves too early:** the hub kept a ticker on screen for `duration` (8 s by default) although its text takes longer to run. A scene with a `marquee` now stays until the run is over (estimated generously, at most 60 s), even if the sender asked for less; `hold` 0 still means until dismissed.

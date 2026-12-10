@@ -170,8 +170,10 @@ function offer(h, lane, item, now) {
     item = { id: item.id, key: item.key || '', high: item.priority === 'high', show: item.show || 0, ttl: item.ttl === undefined ? 60 : item.ttl, scene: item.scene, data: item.data, at: now, left: item.show || 0 };
     if (item.key && l.cur && l.cur.key === item.key) { gone.push(l.cur.id); item.high = l.cur.high; l.cur = start(item, now); return gone; }
     for (i = 0; i < l.queue.length; i += 1) { if (item.key && l.queue[i].key === item.key) { gone.push(l.queue[i].id); l.queue[i] = item; return gone; } }
-    if (item.high && l.cur) { shelve(l, now); }
-    if (item.high) { l.queue.unshift(item); } else { l.queue.push(item); }
+    // a high one takes the lane from a normal one, but never from another high one (that would cut its text): it waits behind the other high ones
+    if (item.high && l.cur && !l.cur.high) { shelve(l, now); l.queue.unshift(item); }
+    else if (item.high) { for (i = 0; i < l.queue.length && l.queue[i].high; i += 1) { } l.queue.splice(i, 0, item); }
+    else { l.queue.push(item); }
     while (l.queue.length > MAX_QUEUE) { h.out.push({ id: l.queue.shift().id, why: 'queue full' }); }
     return gone;
 }
@@ -237,7 +239,7 @@ function tickerLook(n) {
     if (at + run / speed > 55) { speed = Math.min(400, Math.ceil(run / (55 - at))); }
     var hold = Math.min(60, Math.max(Math.round(n.duration || 8), Math.ceil(at + run / speed + 1))), els = [];
     els.push({ t: 'box', x: 0, y: 0, w: W, h: H, c: '0b1b3a' });
-    els.push({ t: 'box', x: 0, y: n.top ? H - 8 : 0, w: W, h: 8, c: n.color });
+    els.push({ t: 'box', x: 0, y: n.top ? H - 2 : 0, w: W, h: 2, c: '9aa3b5' });   // a thin soft grey line, whatever the level
     if (src) { els.push({ t: 'img', src: src, x: pad, y: pad, w: pw, h: ph, anim: { t: 'pop', d: 1.6, at: 0.4, n: 4, amp: 1.08 } }); }
     els.push({ t: 'text', x: tx, y: Math.round((H - size * 1.25) / 2), w: strip, h: Math.round(size * 1.25), c: 'ffffff', s: size, v: text, anim: { t: 'marquee', v: speed, gap: 80, n: 1, at: at } });
     return { lane: 'bar', scene: { v: 1, area: { w: W, h: H, anchor: n.top ? 'tl' : 'bl', margin: 0 }, opacity: Math.max(n.opacity || 88, 88), hold: hold, els: els } };

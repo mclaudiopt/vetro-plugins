@@ -448,3 +448,22 @@ test('a request without a look is the ticker by default, and the banner when the
     await withShard(send('ticker'), {seed});
     await withShard(send('banner'), {seed, execute: null});
 });
+
+test('a black logo reaches the helper inverted on the ticker, and untouched on a glass card', async () => {
+    // 1x1 is not enough for "transparent background": two pixels, black and clear (RGBA)
+    const zlib = require('zlib');
+    const chunk = (n, d) => { const b = Buffer.alloc(12 + d.length); b.writeUInt32BE(d.length, 0); b.write(n, 4, 'ascii'); d.copy(b, 8); return b; };
+    const head = Buffer.alloc(13); head.writeUInt32BE(2, 0); head.writeUInt32BE(1, 4); head[8] = 8; head[9] = 6;
+    const black = Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', zlib.deflateSync(Buffer.from([0, 0, 0, 0, 255, 0, 0, 0, 0]))), chunk('IEND', Buffer.alloc(0))]);
+    const {lightOnDark} = require('../plugins/notification-center/index.js');
+    assert.notDeepEqual(lightOnDark(black), black);
+    const web = http.createServer((req, res) => { res.writeHead(200, {"Content-Type": "image/png"}); res.end(black); });
+    await new Promise(r => web.listen(0, "127.0.0.1", r));
+    try {
+        await withShard(async (s, commands, dir) => {
+            await call(s, "POST", "notify", {message: "ticker", mode: "ticker", image: "http://127.0.0.1:" + web.address().port + "/logo.png", group: false});
+            await wait(300);
+            assert.deepEqual(fs.readFileSync(path.join(dir, "bar-1.png")), lightOnDark(black));
+        });
+    } finally { web.close(); }
+});

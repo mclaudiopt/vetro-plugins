@@ -643,7 +643,7 @@ module.exports = function (ctx) {
         if (!overlayAvailable()) { return 'unavailable'; }
         if (!overlayInstall()) { return 'error'; }
         // a high one waits for the high ones before it, so it must not expire after the usual 30 s in the queue (unless the sender set a ttl)
-        var item = { id: note.id, key: note.replace ? note.source + '/' + note.replace : '', priority: note.priority, show: spec.show, ttl: Math.max(note.priority === 'high' && !note.ownTtl ? 180 : 1, (note.expires - Date.now()) / 1000 * (barSecondMs > 0 ? 1000 / barSecondMs : 1)), scene: spec.scene, data: { urls: spec.urls, build: spec.build, lane: spec.lane, source: note.source, video: !!sceneLib.videoOf(spec.scene) } };
+        var item = { id: note.id, key: note.replace ? note.source + '/' + note.replace : '', priority: note.priority, show: spec.show, ttl: Math.max(note.priority === 'high' && !note.ownTtl ? 180 : 1, (note.expires - Date.now()) / 1000 * (barSecondMs > 0 ? 1000 / barSecondMs : 1)), scene: spec.scene, data: { urls: spec.urls, darkBar: spec.darkBar, build: spec.build, lane: spec.lane, source: note.source, video: !!sceneLib.videoOf(spec.scene) } };
         if (barSecondMs <= 0) { sceneLib.remove(lanes, function (it) { return it.data.lane === spec.lane; }); }
         sceneLib.offer(lanes, spec.lane, item, laneClock()).forEach(function (id) { setStatus(id, 'replaced'); });
         laneStep();

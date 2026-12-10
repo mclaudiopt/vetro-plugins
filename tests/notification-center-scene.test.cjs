@@ -118,7 +118,7 @@ test('the built-in looks are valid scenes for any text and any pictures, and kee
 
 test('the hub, its source and its examples know no subject (nothing about football or news)', () => {
     const subject = /\b(gol[o|s]?|goals?|futebol|football|soccer|cart[aã]o|yellow card|red card|half.?time|minutes?)\b/i;
-    for (const f of ['scene.js', 'overlay/Draw.cs', 'overlay/Scene.cs', 'overlay/Png.cs', 'examples.json']) assert.doesNotMatch(fs.readFileSync(path.join(folder, f), 'utf8'), subject, f);
+    for (const f of ['scene.js', '../../helpers/notification-center/src/Draw.cs', '../../helpers/notification-center/src/Scene.cs', '../../helpers/notification-center/src/Png.cs', 'examples.json']) assert.doesNotMatch(fs.readFileSync(path.join(folder, f), 'utf8'), subject, f);
 });
 
 test('POST notify with a scene draws it in its lane; the request without one is as before', () => withShard(async (s, commands, dir) => {

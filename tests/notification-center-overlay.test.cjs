@@ -290,10 +290,11 @@ test('app: the icon of an installed app (served by Vetro) becomes the picture; o
     } finally { vetro.close(); }
 });
 
-test('the helper source is shipped next to the compiled helper', () => {
-    const files = ['Draw.cs', 'Scene.cs', 'Png.cs'], src = files.map(f => fs.readFileSync(path.join(folder, 'overlay', f), 'utf8')).join('\n');
+test('the helper source is in the repository and the package holds only the compiled helper', () => {
+    const files = ['Draw.cs', 'Scene.cs', 'Png.cs'], src = files.map(f => fs.readFileSync(path.join(__dirname, '../helpers/notification-center/src', f), 'utf8')).join('\n');
     assert.match(src, /--scenes/);
     assert.ok(!fs.existsSync(path.join(folder, 'overlay', 'Overlay.cs')), 'the old one-bar-per-process helper is gone');
+    assert.ok(!files.some(f => fs.existsSync(path.join(folder, 'overlay', f))), 'no source copies in the package');
     assert.ok(fs.statSync(path.join(folder, 'overlay', 'ncoverlay.dll.b64')).size > 1000);
     assert.ok(!/System\.Net|Socket/.test(src), 'the helper opens no sockets');
     // the one process it starts is the TV's gst-launch-1.0 for a video: a fixed path, an argument list (no shell), and only the address and the size come from the scene
@@ -380,7 +381,7 @@ test('the bar settings are cleaned', () => {
 });
 
 test('the helper keeps working with one window per lane, made when first used, and cuts every picture to the area', () => {
-    const src = fs.readFileSync(path.join(folder, 'overlay', 'Draw.cs'), 'utf8');
+    const src = fs.readFileSync(path.join(__dirname, '../helpers/notification-center/src/Draw.cs'), 'utf8');
     assert.match(src, /MakeWindow/);
     assert.match(src, /wm\.policy\.win\.user\.geometry/);
     assert.match(src, /ecore_timer_interval_set/);   // wakes up every 0.5 s when nothing moves

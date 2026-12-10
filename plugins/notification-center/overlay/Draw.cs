@@ -222,7 +222,7 @@ internal static partial class NcOverlay
     }
     private static void Place(Elem e, double dx, double dy, double sc)
     {
-        int nw = (int)(e.BW * sc), nh = (int)(e.BH * sc), x = e.BX + (e.BW - nw) / 2 + (int)dx, y = e.BY + (e.BH - nh) / 2 + (int)dy;
+        int nw = (int)(e.BW * sc), nh = (int)(e.BH * sc), x = e.BX + (e.BW - nw) / 2 + (int)Math.Round(dx), y = e.BY + (e.BH - nh) / 2 + (int)dy;
         evas_object_move(e.Obj, x, y);
         if (e.Kind != 1) { evas_object_resize(e.Obj, nw, nh); evas_object_image_fill_set(e.Obj, 0, 0, nw, nh); }
         e.LDx = dx; e.LDy = dy; e.LSc = sc;
@@ -391,7 +391,7 @@ internal static partial class NcOverlay
         {
             if (e.Obj == IntPtr.Zero) continue;
             double mx, my, ms; bool hide;
-            Motion(e, t, out mx, out my, out ms, out hide);
+            Motion(e, e.AKind == 4 ? Math.Floor(t * 60 + 0.5) / 60 : t, out mx, out my, out ms, out hide);
             bool vis = Visible(e, t) && !hide, pulsing = IsPulsing(e, t);
             if (vis && (e.AKind != 0 || gy != 0 || e.LDy != 0) && (mx != e.LDx || my + gy != e.LDy || ms != e.LSc)) Place(e, mx, my + gy, ms);
             if (vis != e.Shown) { if (vis) { Tint(l, e, t); evas_object_show(e.Obj); } else evas_object_hide(e.Obj); e.Shown = vis; }

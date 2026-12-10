@@ -233,8 +233,8 @@ function charsFor(width, size) { return Math.max(4, Math.floor(width / (size * 0
 function tickerLook(n) {
     var size = Math.max(24, Math.min(72, Math.round(n.size || 46))), H = Math.round(size * 2.6), W = 1920, pad = Math.round(H * 0.15), ph = H - 2 * pad, pw = Math.round(ph * 2.2);
     var src = n.images[0] ? 'image' : n.images[1] ? 'image2' : '', text = clip(((n.title ? n.title + '  •  ' : '') + (n.message || '')).replace(/\s+/g, ' ').trim(), LIMITS.marqueeText) || ' ';
-    var tx = src ? pad + pw + pad + 6 : 40, strip = W - tx - 20, run = strip + text.length * size * TEXT_EM, speed = 150, at = 1.5;
-    if (at + run / speed > 55) { speed = Math.min(400, Math.ceil(run / (55 - at))); }
+    var tx = src ? pad + pw + pad + 6 : 40, strip = W - tx - 20, run = strip + text.length * size * TEXT_EM, speed = 120, at = 1.5;   // px/s in multiples of 60: a whole number of pixels per frame at 60 Hz
+    if (at + run / speed > 55) { speed = Math.min(360, Math.ceil(run / (55 - at) / 60) * 60); }
     var hold = Math.min(60, Math.max(Math.round(n.duration || 8), Math.ceil(at + run / speed + 1))), els = [];
     els.push({ t: 'box', x: 0, y: 0, w: W, h: H, c: '0b1b3a' });
     els.push({ t: 'box', x: 0, y: n.top ? H - 8 : 0, w: W, h: 8, c: n.color });

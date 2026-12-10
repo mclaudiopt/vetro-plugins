@@ -147,7 +147,7 @@ internal static partial class NcOverlay
     // Measurements (written to state.txt line 2 and to perf.log): job file written -> job seen -> first callback after the first draw; frames of each smooth animation.
     private static DateTime _jobSeen;
     private static bool _firstPending;
-    private static int _jobs, _anims, _animFrames;
+    private static int _jobs, _anims, _animFrames, _frames, _late, _veryLate;
     private static double _detectMs = -1, _firstMs = -1, _fps = -1, _animMs = -1, _worstMs = -1, _lastFrame, _animStart, _worst;
     private static int _gx, _gy, _gw, _gh;   // geometry of the last picture built
     private static DateTime _mtime;
@@ -256,7 +256,7 @@ internal static partial class NcOverlay
     // An animated element: moved by dx, dy and scaled about its centre (text is only moved).
     private static void Place(Elem e, double dx, double dy, double sc)
     {
-        int nw = (int)(e.BW * sc), nh = (int)(e.BH * sc), x = e.BX + (e.BW - nw) / 2 + (int)Math.Round(dx), y = e.BY + (e.BH - nh) / 2 + (int)dy;
+        int nw = (int)(e.BW * sc), nh = (int)(e.BH * sc), x = e.BX + (e.BW - nw) / 2 + (int)dx, y = e.BY + (e.BH - nh) / 2 + (int)dy;
         evas_object_move(e.Obj, x, y);
         if (e.Kind != 1) { evas_object_resize(e.Obj, nw, nh); evas_object_image_fill_set(e.Obj, 0, 0, nw, nh); }
         e.LDx = dx; e.LDy = dy; e.LSc = sc;
@@ -446,8 +446,7 @@ internal static partial class NcOverlay
         {
             if (e.Obj == IntPtr.Zero) continue;
             double mx, my, ms; bool hide;
-            // a marquee moves on a 60 Hz grid, not on the exact time of the callback: the same step every frame (a few ms of jitter would otherwise show as 2/3 px steps)
-            Motion(e, e.AKind == 4 ? Math.Floor(t * 60 + 0.5) / 60 : t, out mx, out my, out ms, out hide);
+            Motion(e, t, out mx, out my, out ms, out hide);
             bool vis = Visible(e, t) && !hide, pulsing = IsPulsing(e, t);
             if (vis && (e.AKind != 0 || gy != 0 || e.LDy != 0) && (mx != e.LDx || my + gy != e.LDy || ms != e.LSc)) Place(e, mx, my + gy, ms);
             if (vis != e.Shown) { if (vis) { Tint(l, e, t); evas_object_show(e.Obj); } else evas_object_hide(e.Obj); e.Shown = vis; }
@@ -488,14 +487,20 @@ internal static partial class NcOverlay
         if (_firstPending) { _firstPending = false; _firstMs = (DateTime.UtcNow - _jobSeen).TotalMilliseconds; Log("first"); }
         if (smooth)
         {
-            if (_animFrames == 0) { _animStart = now; _worst = 0; }
-            else if (now - _lastFrame > _worst) _worst = now - _lastFrame;
+            if (_animFrames == 0) { _animStart = now; _worst = 0; _late = 0; _veryLate = 0; }
+            else
+            {
+                double gap = now - _lastFrame;
+                if (gap > _worst) _worst = gap;
+                if (gap > 0.025) _late++;        // a frame or more was lost at 60 Hz
+                if (gap > 0.045) _veryLate++;
+            }
             _animFrames++; _lastFrame = now;
         }
         else if (_animFrames > 0)
         {
             double d = _lastFrame - _animStart;
-            _fps = _animFrames > 1 && d > 0 ? (_animFrames - 1) / d : 0; _animMs = d * 1000; _worstMs = _worst * 1000; _anims++;
+            _fps = _animFrames > 1 && d > 0 ? (_animFrames - 1) / d : 0; _animMs = d * 1000; _worstMs = _worst * 1000; _frames = _animFrames; _anims++;
             Log("anim frames=" + _animFrames);
             _animFrames = 0;
         }
@@ -507,8 +512,8 @@ internal static partial class NcOverlay
     }
     private static string Perf()
     {
-        return string.Format(CultureInfo.InvariantCulture, "jobs={0} detectMs={1:0} firstMs={2:0} anims={3} fps={4:0.0} animMs={5:0} worstMs={6:0} mode={7} nice={8}",
-            _jobs, _detectMs, _firstMs, _anims, _fps, _animMs, _worstMs, _noAnimator ? "timer" : "animator", Nice());
+        return string.Format(CultureInfo.InvariantCulture, "jobs={0} detectMs={1:0} firstMs={2:0} anims={3} fps={4:0.0} animMs={5:0} worstMs={6:0} mode={7} nice={8} late={9} veryLate={10} frames={11}",
+            _jobs, _detectMs, _firstMs, _anims, _fps, _animMs, _worstMs, _noAnimator ? "timer" : "animator", Nice(), _late, _veryLate, _frames);
     }
     private static void Log(string what)
     {

@@ -2,7 +2,8 @@
 
 ## 0.34.1
 
-- **Smoother ticker:** a marquee moves on a 60 Hz grid with whole pixels, and the ticker look runs at 120 px/s (2 px a frame; 180, 240... for long texts) instead of 150.
+- **Closes when the text ends:** the helper, which knows the real width, takes a ticker off just after its text has gone (the hub's longer estimate stays as the upper bound).
+- **Frame timing:** `GET status` `helper` now counts late frames (`late`, `veryLate`).
 - **Ticker no longer leaves too early:** the hub kept a ticker on screen for `duration` (8 s by default) although its text takes longer to run. A scene with a `marquee` now stays until the run is over (estimated generously, at most 60 s), even if the sender asked for less; `hold` 0 still means until dismissed.
 
 ## 0.34.0

@@ -51,7 +51,7 @@ internal static partial class NcOverlay
     }
     internal sealed class Fx
     {
-        public double Delay, In = 0.4, Out = 0.8, Leave, RunSpeed = 400;
+        public double Delay, In = 0.4, Out = 0.8, Leave, RunSpeed = 400, Tail = -1;
         public int Slide, Glow = -1, RunColour = -1, RunX, RunY, RunW = 160, RunH = 8, RunSpan = 1;
         public bool Top;
     }
@@ -345,6 +345,7 @@ internal static partial class NcOverlay
                 case "in": if (!Num(p.Value, 0, 5, out x.In)) { err = "fx.in"; return null; } break;
                 case "out": if (!Num(p.Value, 0, 5, out x.Out)) { err = "fx.out"; return null; } break;
                 case "leave": if (!Num(p.Value, 0, 3600, out x.Leave)) { err = "fx.leave"; return null; } break;
+                case "tail": if (!Num(p.Value, 0, 10, out x.Tail)) { err = "fx.tail"; return null; } break;
                 case "slide": if (!Int(p.Value, 0, 200, out x.Slide)) { err = "fx.slide"; return null; } break;
                 case "from": { string f = p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() : ""; if (f != "b" && f != "t") { err = "fx.from"; return null; } x.Top = f == "t"; break; }
                 case "glow": if (!Int(p.Value, 0, MaxElements - 1, out x.Glow)) { err = "fx.glow"; return null; } break;
@@ -410,7 +411,13 @@ internal static partial class NcOverlay
         if (leave > 0 && t > leave) a = Math.Min(a, outS <= 0 ? 0 : 1 - (t - leave) / outS);
         return Math.Max(0, a);
     }
-    internal static double LeaveAt(Scene s) { return s.Fx != null && s.Fx.Leave > 0 ? s.Fx.Leave : s.Hold; }
+    internal static double LeaveAt(Scene s)
+    {
+        double at = s.Fx != null && s.Fx.Leave > 0 ? s.Fx.Leave : s.Hold;
+        if (at > 0 && s.Fx != null && s.Fx.Tail >= 0)
+            foreach (Elem e in s.Els) if (e.AKind == 4) at = Math.Min(at, e.AAt + MarqueeLap(e) * (e.ANum - 1) + (MarqueeWidth(e) + e.W) / e.AV + s.Fx.Tail);
+        return at;
+    }
     internal static double OutSeconds(Scene s) { return s.Fx != null ? s.Fx.Out : 0.8; }
     internal static double SlideNow(Scene s, double t) { return s.Fx == null || s.Fx.Slide <= 0 ? 0 : (1 - Fade(s, t)) * s.Fx.Slide * (s.Fx.Top ? -1 : 1); }
     internal static bool MovingNow(Scene s, double t)

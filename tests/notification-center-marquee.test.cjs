@@ -122,3 +122,17 @@ test('a ticker stays on screen until its text has run, even if the sender asked 
         assert.equal(job().lanes.bar.scene.hold, 0);
     } finally { if (shard.stop) shard.stop(); }
 });
+
+test('the helper takes a ticker off just after its text has gone (fx.tail), not at the hold', {skip: !(() => { try { return cp.spawnSync('dotnet', ['--version']).status === 0; } catch (e) { return false; } })() && 'no dotnet here'}, () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nc-tail-'));
+    fs.writeFileSync(path.join(dir, 'ncoverlay.dll'), zlib.gunzipSync(Buffer.from(fs.readFileSync(path.join(folder, 'overlay', 'ncoverlay.dll.b64'), 'ascii'), 'base64')));
+    fs.writeFileSync(path.join(dir, 'ncoverlay.runtimeconfig.json'), '{"runtimeOptions":{"tfm":"netcoreapp3.1","framework":{"name":"Microsoft.NETCore.App","version":"3.1.0"}}}');
+    const job = path.join(dir, 'job.json');
+    const sim = (fx, times) => {
+        const s = wrap(strip({t: 'marquee', v: 100, gap: 50}));   // 110 px estimated + 200 px strip at 100 px/s: gone at 3.1 s
+        fs.writeFileSync(job, JSON.stringify({cmd: 'show', seconds: 600, lanes: {bar: {id: 'm', images: {}, scene: s, fx}}}) + '\n');
+        return cp.spawnSync('dotnet', [path.join(dir, 'ncoverlay.dll'), '--sim', job, 'bar'].concat(times.map(String)), {encoding: 'utf8'}).stdout.split('\n').filter(Boolean).map(l => l.split(' ')[1]);
+    };
+    assert.deepEqual(sim({tail: 0.3}, [1, 3.4, 4.5]), ['f=1.00', 'f=1.00', 'f=0.00']);
+    assert.deepEqual(sim({}, [1, 4.5, 20]), ['f=1.00', 'f=1.00', 'f=1.00'], 'without tail the hold (30 s) rules');
+});

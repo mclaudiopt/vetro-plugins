@@ -529,6 +529,7 @@ module.exports = function (ctx) {
             // A ticker must not leave before its text has gone, whatever the sender asked for (hold 0 stays: until dismissed).
             var need = sceneLib.marqueeHold(built.scene), hold = built.scene.hold === undefined ? 12 : built.scene.hold;
             if (need && hold > 0) {
+                if (d.build || hold <= need) { built.fx = built.fx || {}; built.fx.tail = 0.3; }   // the helper closes it when the text has really gone
                 built.scene.hold = Math.max(hold, need);
                 item.show = built.scene.hold + 1;   // + the fade out
                 item.endsAt = laneClock() + item.show;

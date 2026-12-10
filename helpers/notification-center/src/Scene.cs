@@ -58,6 +58,8 @@ internal static partial class NcOverlay
         public bool AOut;
         // marquee (AKind 4): speed in px/s, gap in px between the end of the text and its next start; TextW = width of the text (measured by the drawing code; 0 = not measured, then EstWidth)
         public double AV = 120, AGap = 80, TextW;
+        public double StepV, StepAt, StepP;  // marquee on a screen: the speed that is a whole number of pixels a frame (0 = AV), the time of the last step and the frame period
+        public int Frame = -1;              // marquee on a screen: how many frame steps the text has made
         public IntPtr Clip;                 // marquee: the rectangle (the strip, w x h) that cuts the text
         public IntPtr Obj;                  // drawing state (Marker.cs)
         public bool Shown, Pulsing, Baked;
@@ -463,7 +465,7 @@ internal static partial class NcOverlay
         double at = s.Fx != null && s.Fx.Leave > 0 ? s.Fx.Leave : s.Hold;
         // fx.tail: the scene leaves that long after the text of its marquee has gone (the real, measured width), if that is before the hold
         if (at > 0 && s.Fx != null && s.Fx.Tail >= 0)
-            foreach (Elem e in s.Els) if (e.AKind == 4) at = Math.Min(at, e.AAt + MarqueeLap(e) * (e.ANum - 1) + (MarqueeWidth(e) + e.W) / e.AV + s.Fx.Tail);
+            foreach (Elem e in s.Els) if (e.AKind == 4) at = Math.Min(at, e.AAt + MarqueeLap(e) * (e.ANum - 1) + (MarqueeWidth(e) + e.W) / MarqueeSpeed(e) + s.Fx.Tail);
         return at;
     }
     internal static double OutSeconds(Scene s) { return s.Fx != null ? s.Fx.Out : 0.8; }
@@ -510,7 +512,7 @@ internal static partial class NcOverlay
         {
             // from the right edge of the strip (dx = w) to the left; each lap lasts (text + w + gap) / v, hidden before `at` and after the end
             if (el < 0 || el >= MarqueeTotal(e)) { hide = true; return; }
-            dx = e.W - e.AV * (el % MarqueeLap(e));
+            dx = e.W - MarqueeSpeed(e) * (el % MarqueeLap(e));
             return;
         }
         if (e.AKind == 2)
@@ -528,8 +530,9 @@ internal static partial class NcOverlay
 
     // The width of a text before it is measured: 0.55 em a character (scene.js uses the same rule to refuse a marquee that would last more than MaxMarquee seconds).
     internal static double EstWidth(Elem e) { return e.Text.Length * e.Size * 0.55; }
+    internal static double MarqueeSpeed(Elem e) { return e.StepV > 0 ? e.StepV : e.AV; }
     internal static double MarqueeWidth(Elem e) { return e.TextW > 0 ? e.TextW : EstWidth(e); }
-    internal static double MarqueeLap(Elem e) { return (MarqueeWidth(e) + e.W + e.AGap) / e.AV; }
+    internal static double MarqueeLap(Elem e) { return (MarqueeWidth(e) + e.W + e.AGap) / MarqueeSpeed(e); }
     internal static double MarqueeRaw(Elem e) { return MarqueeLap(e) * e.ANum; }
     internal static double MarqueeTotal(Elem e) { return Math.Min(MaxMarquee, MarqueeRaw(e)); }
 

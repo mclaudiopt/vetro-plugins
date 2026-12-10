@@ -147,7 +147,8 @@ internal static partial class NcOverlay
     // Measurements (written to state.txt line 2 and to perf.log): job file written -> job seen -> first callback after the first draw; frames of each smooth animation.
     private static DateTime _jobSeen;
     private static bool _firstPending;
-    private static int _jobs, _anims, _animFrames, _frames, _late, _veryLate;
+    private static int _jobs, _anims, _animFrames, _frames, _late, _veryLate, _step;
+    private static double _period = 0.02;
     private static double _detectMs = -1, _firstMs = -1, _fps = -1, _animMs = -1, _worstMs = -1, _lastFrame, _animStart, _worst;
     private static int _gx, _gy, _gw, _gh;   // geometry of the last picture built
     private static DateTime _mtime;
@@ -256,7 +257,7 @@ internal static partial class NcOverlay
     // An animated element: moved by dx, dy and scaled about its centre (text is only moved).
     private static void Place(Elem e, double dx, double dy, double sc)
     {
-        int nw = (int)(e.BW * sc), nh = (int)(e.BH * sc), x = e.BX + (e.BW - nw) / 2 + (int)dx, y = e.BY + (e.BH - nh) / 2 + (int)dy;
+        int nw = (int)(e.BW * sc), nh = (int)(e.BH * sc), x = e.BX + (e.BW - nw) / 2 + (int)Math.Round(dx), y = e.BY + (e.BH - nh) / 2 + (int)dy;
         evas_object_move(e.Obj, x, y);
         if (e.Kind != 1) { evas_object_resize(e.Obj, nw, nh); evas_object_image_fill_set(e.Obj, 0, 0, nw, nh); }
         e.LDx = dx; e.LDy = dy; e.LSc = sc;
@@ -307,7 +308,7 @@ internal static partial class NcOverlay
         _mems = l.Mems;
         foreach (Elem e in l.Scene.Els)
         {
-            e.Obj = IntPtr.Zero; e.Clip = IntPtr.Zero; e.TextW = 0; e.Shown = false; e.Pulsing = false; e.LDx = 0; e.LDy = 0; e.LSc = 1; e.Baked = false; e.Video = null;
+            e.Obj = IntPtr.Zero; e.Clip = IntPtr.Zero; e.TextW = 0; e.Frame = -1; e.StepV = 0; e.Shown = false; e.Pulsing = false; e.LDx = 0; e.LDy = 0; e.LSc = 1; e.Baked = false; e.Video = null;
             if (e.Kind == 0 && (e.R > 0 || e.C2 >= 0 || e.Edge >= 0)) { _cur = IntPtr.Zero; Rounded(l.EvasCanvas, e); e.Baked = true; e.Obj = _cur; e.BX = e.X; e.BY = e.Y; e.BW = e.W; e.BH = e.H; }
             else if (e.Kind == 0) { e.Obj = Box(l.EvasCanvas, e.X, e.Y, e.W, e.H); e.BX = e.X; e.BY = e.Y; e.BW = e.W; e.BH = e.H; }
             else if (e.Kind == 1) { e.Obj = evas_object_text_add(l.EvasCanvas); evas_object_text_font_set(e.Obj, "SamsungOne", e.Size); PlaceText(e); if (e.AKind == 4) MakeClip(l, e); }
@@ -431,6 +432,21 @@ internal static partial class NcOverlay
         if (l.Win != IntPtr.Zero && l.Shown) { evas_object_hide(l.Win); l.Shown = false; }
     }
 
+    // A marquee moves the same whole number of pixels every frame of the display (one step a frame, more only when frames were lost), not "speed x time of the callback": a few ms of
+    // jitter would otherwise show as steps of 2 and 4 px. The speed is the asked one rounded up to whole pixels a frame (150 px/s = 3 px at 50 Hz), so it is never slower than asked.
+    private static double Step(Elem e, double t)
+    {
+        if (t < e.AAt) return t;
+        if (e.Frame < 0)
+        {
+            e.StepP = _period < 0.0182 ? 1.0 / 60 : 1.0 / 50;
+            _step = (int)Math.Ceiling(e.AV * e.StepP - 0.01);
+            e.StepV = _step / e.StepP; e.Frame = (int)((t - e.AAt) / e.StepP); e.StepAt = t;
+        }
+        else if (t - e.StepAt > e.StepP * 0.5) { e.Frame += Math.Max(1, (int)Math.Floor((t - e.StepAt) / e.StepP + 0.5)); e.StepAt = t; }
+        return e.AAt + (e.Frame + 1e-6) * e.StepP;
+    }
+
     // The scene of a lane at this moment: window shown or hidden, elements that are due to go, pulses, fade. Only what changes is touched.
     // Returns the seconds until this lane needs to be looked at again (0.5 when idle).
     private static double Update(Lane l, double now)
@@ -446,7 +462,7 @@ internal static partial class NcOverlay
         {
             if (e.Obj == IntPtr.Zero) continue;
             double mx, my, ms; bool hide;
-            Motion(e, t, out mx, out my, out ms, out hide);
+            Motion(e, e.AKind == 4 ? Step(e, t) : t, out mx, out my, out ms, out hide);
             bool vis = Visible(e, t) && !hide, pulsing = IsPulsing(e, t);
             if (vis && (e.AKind != 0 || gy != 0 || e.LDy != 0) && (mx != e.LDx || my + gy != e.LDy || ms != e.LSc)) Place(e, mx, my + gy, ms);
             if (vis != e.Shown) { if (vis) { Tint(l, e, t); evas_object_show(e.Obj); } else evas_object_hide(e.Obj); e.Shown = vis; }
@@ -492,6 +508,7 @@ internal static partial class NcOverlay
             {
                 double gap = now - _lastFrame;
                 if (gap > _worst) _worst = gap;
+                if (gap > 0.012 && gap < 0.025) _period += (gap - _period) * 0.05;   // the display's own rate (50 or 60 Hz)
                 if (gap > 0.025) _late++;        // a frame or more was lost at 60 Hz
                 if (gap > 0.045) _veryLate++;
             }
@@ -512,8 +529,8 @@ internal static partial class NcOverlay
     }
     private static string Perf()
     {
-        return string.Format(CultureInfo.InvariantCulture, "jobs={0} detectMs={1:0} firstMs={2:0} anims={3} fps={4:0.0} animMs={5:0} worstMs={6:0} mode={7} nice={8} late={9} veryLate={10} frames={11}",
-            _jobs, _detectMs, _firstMs, _anims, _fps, _animMs, _worstMs, _noAnimator ? "timer" : "animator", Nice(), _late, _veryLate, _frames);
+        return string.Format(CultureInfo.InvariantCulture, "jobs={0} detectMs={1:0} firstMs={2:0} anims={3} fps={4:0.0} animMs={5:0} worstMs={6:0} mode={7} nice={8} late={9} veryLate={10} frames={11} step={12} hz={13:0.0}",
+            _jobs, _detectMs, _firstMs, _anims, _fps, _animMs, _worstMs, _noAnimator ? "timer" : "animator", Nice(), _late, _veryLate, _frames, _step, 1 / _period);
     }
     private static void Log(string what)
     {

@@ -43,6 +43,8 @@ internal static partial class NcOverlay
         public double AD = 0.6, AAt, AAmp, ADist = 120, ALift;
         public bool AOut;
         public double AV = 120, AGap = 80, TextW;
+        public double StepV, StepAt, StepP;
+        public int Frame = -1;
         public IntPtr Clip;
         public IntPtr Obj;
         public bool Shown, Pulsing, Baked;
@@ -415,7 +417,7 @@ internal static partial class NcOverlay
     {
         double at = s.Fx != null && s.Fx.Leave > 0 ? s.Fx.Leave : s.Hold;
         if (at > 0 && s.Fx != null && s.Fx.Tail >= 0)
-            foreach (Elem e in s.Els) if (e.AKind == 4) at = Math.Min(at, e.AAt + MarqueeLap(e) * (e.ANum - 1) + (MarqueeWidth(e) + e.W) / e.AV + s.Fx.Tail);
+            foreach (Elem e in s.Els) if (e.AKind == 4) at = Math.Min(at, e.AAt + MarqueeLap(e) * (e.ANum - 1) + (MarqueeWidth(e) + e.W) / MarqueeSpeed(e) + s.Fx.Tail);
         return at;
     }
     internal static double OutSeconds(Scene s) { return s.Fx != null ? s.Fx.Out : 0.8; }
@@ -445,7 +447,7 @@ internal static partial class NcOverlay
         if (e.AKind == 4)
         {
             if (el < 0 || el >= MarqueeTotal(e)) { hide = true; return; }
-            dx = e.W - e.AV * (el % MarqueeLap(e));
+            dx = e.W - MarqueeSpeed(e) * (el % MarqueeLap(e));
             return;
         }
         if (e.AKind == 2)
@@ -461,8 +463,9 @@ internal static partial class NcOverlay
         if (e.AKind == 1) { sc = 1 + (e.AAmp - 1) * Math.Sin(Math.PI * u); dy = -e.ALift * Math.Sin(Math.PI * u); } else dy = -e.AAmp * Math.Abs(Math.Sin(Math.PI * u));
     }
     internal static double EstWidth(Elem e) { return e.Text.Length * e.Size * 0.55; }
+    internal static double MarqueeSpeed(Elem e) { return e.StepV > 0 ? e.StepV : e.AV; }
     internal static double MarqueeWidth(Elem e) { return e.TextW > 0 ? e.TextW : EstWidth(e); }
-    internal static double MarqueeLap(Elem e) { return (MarqueeWidth(e) + e.W + e.AGap) / e.AV; }
+    internal static double MarqueeLap(Elem e) { return (MarqueeWidth(e) + e.W + e.AGap) / MarqueeSpeed(e); }
     internal static double MarqueeRaw(Elem e) { return MarqueeLap(e) * e.ANum; }
     internal static double MarqueeTotal(Elem e) { return Math.Min(MaxMarquee, MarqueeRaw(e)); }
     internal static double AnimEnd(Elem e) { return e.AKind == 0 ? 0 : e.AAt + (e.AKind == 2 ? e.AD : e.AKind == 4 ? MarqueeTotal(e) : e.AD * e.ANum); }

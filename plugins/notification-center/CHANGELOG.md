@@ -2,6 +2,8 @@
 
 ## 0.34.1
 
+- **Even steps:** a marquee moves the same whole number of pixels every frame of the display (3 px at 50 Hz for 150 px/s), whatever the callback jitter; the speed is rounded up to a whole step.
+
 - **High priority waits for high priority:** a new `high` notice no longer takes the lane from another `high` one (its text was cut); it comes next and does not expire in the queue for 3 minutes. It still takes the lane from a normal one.
 - **Ticker line:** the 8 px bar in the level colour is now a thin soft grey line.
 

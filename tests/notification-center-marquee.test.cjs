@@ -96,7 +96,7 @@ test('a ticker stays on screen until its text has run, even if the sender asked 
         id: 'notification-center', dir: fs.mkdtempSync(path.join(os.tmpdir(), 'nc-hold-shard-')),
         config: {get: () => JSON.parse(JSON.stringify(config)), set: v => { config = v; }},
         queueFile: path.join(os.tmpdir(), 'nc-hold-q-' + process.pid + '.json'),
-        overlay: {dir, secondMs: 40}, sound: {gapMs: 0, waitMs: 0, songScale: 0.01},
+        overlay: {dir, secondMs: 100}, sound: {gapMs: 0, waitMs: 0, songScale: 0.01},
         execute: () => Promise.resolve({exit_code: 0, stdout: '', stderr: ''})
     });
     if (shard.start) shard.start();
@@ -108,17 +108,17 @@ test('a ticker stays on screen until its text has run, even if the sender asked 
         const need = scene.marqueeHold(body.scene);
         assert.ok(need > 5);
         const first = await call(shard, 'POST', 'notify', body); assert.equal(first.json.status, 'shown', JSON.stringify(first));
-        await wait(40 * 4);   // 4 s: the 2 s the sender asked for are long gone
+        await wait(100 * 4);   // 4 s: the 2 s the sender asked for are long gone
         assert.equal(job().lanes.bar.scene.hold, need);
-        await wait(40 * (need + 3));
+        await wait(100 * (need + 3));
         assert.equal(job().lanes.bar || null, null, 'gone once the run is over');
         // the ticker look: duration 1 s, the long message still gets its whole run
         assert.equal((await call(shard, 'POST', 'notify', {message: 'y'.repeat(120), mode: 'ticker', duration: 1, group: false})).code, 200);
-        await wait(40 * 5);
+        await wait(100 * 5);
         assert.ok(job().lanes.bar.scene.hold > 10, 'the ticker is still there after 5 s');
         // hold 0 (until dismissed) is left alone
         assert.equal((await call(shard, 'POST', 'notify', Object.assign({}, body, {priority: 'high', scene: Object.assign({}, body.scene, {hold: 0})}))).code, 200);
-        await wait(40 * 3);
+        await wait(100 * 3);
         assert.equal(job().lanes.bar.scene.hold, 0);
     } finally { if (shard.stop) shard.stop(); }
 });

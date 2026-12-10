@@ -107,6 +107,68 @@ var LANE_SET = { bar: 1, corner: 1, panel: 1 }, HELPER_LIFE_S = 10800, MAX_SHOWN
 // Shard from its own panel keeps working even when a sender called nc-test happens to have a key.
 var PANEL_SOURCE = 'nc-test';
 
+// A logo drawn in black or grey on a transparent background cannot be seen on the dark ticker: its colours are inverted.
+// Anything with colour, or without transparency, stays as it is. 8-bit PNG only (palette or RGBA, not interlaced).
+function lightOnDark(png) {
+    try {
+        var zlib = require('zlib'), parts = [], at = 8, w, h, type, i;
+        while (at + 12 <= png.length) {
+            var len = png.readUInt32BE(at);
+            parts.push({ name: png.toString('ascii', at + 4, at + 8), data: png.slice(at + 8, at + 8 + len) });
+            at += 12 + len;
+        }
+        var part = function (n) { return parts.filter(function (p) { return p.name === n; }); };
+        var head = part('IHDR')[0].data;
+        w = head.readUInt32BE(0); h = head.readUInt32BE(4); type = head[9];
+        if (head[8] !== 8 || head[12] || (type !== 3 && type !== 6) || w * h > 1048576) { return png; }
+        var dark = 0, solid = 0, clear = 0;
+        var count = function (b, o, alpha) {
+            if (alpha < 16) { clear++; }
+            if (alpha <= 128) { return; }
+            solid++;
+            var max = Math.max(b[o], b[o + 1], b[o + 2]);
+            if (max < 100 && max - Math.min(b[o], b[o + 1], b[o + 2]) < 50) { dark++; }
+        };
+        var invert = function (b, o) { b[o] = 255 - b[o]; b[o + 1] = 255 - b[o + 1]; b[o + 2] = 255 - b[o + 2]; };
+        var mostlyDark = function (minClear) { return clear >= minClear && solid > 0 && dark >= solid * 0.95; };
+        if (type === 3) {
+            var pal = Buffer.from(part('PLTE')[0].data), trns = part('tRNS')[0];
+            if (!trns) { return png; }
+            for (i = 0; i < pal.length / 3; i++) { count(pal, i * 3, i < trns.data.length ? trns.data[i] : 255); }
+            if (!mostlyDark(1)) { return png; }
+            for (i = 0; i < pal.length / 3; i++) { invert(pal, i * 3); }
+            part('PLTE')[0].data = pal;
+        } else {
+            var row = w * 4, raw = zlib.inflateSync(Buffer.concat(part('IDAT').map(function (p) { return p.data; })), { maxOutputLength: (row + 1) * h });
+            if (raw.length < (row + 1) * h) { return png; }
+            for (var y = 0; y < h; y++) {
+                var line = y * (row + 1) + 1, filter = raw[line - 1];
+                for (i = 0; i < row; i++) {
+                    var left = i >= 4 ? raw[line + i - 4] : 0, up = y ? raw[line + i - row - 1] : 0, corner = y && i >= 4 ? raw[line + i - row - 5] : 0, add = 0;
+                    if (filter === 1) { add = left; } else if (filter === 2) { add = up; } else if (filter === 3) { add = (left + up) >> 1; }
+                    else if (filter === 4) { var p = left + up - corner, pa = Math.abs(p - left), pb = Math.abs(p - up), pc = Math.abs(p - corner); add = pa <= pb && pa <= pc ? left : pb <= pc ? up : corner; }
+                    raw[line + i] = (raw[line + i] + add) & 255;
+                }
+            }
+            for (var ry = 0; ry < h; ry++) { raw[ry * (row + 1)] = 0; for (i = ry * (row + 1) + 1; i < (ry + 1) * (row + 1); i += 4) { count(raw, i, raw[i + 3]); } }
+            if (!mostlyDark(w * h * 0.1)) { return png; }
+            for (var iy = 0; iy < h; iy++) { for (i = iy * (row + 1) + 1; i < (iy + 1) * (row + 1); i += 4) { invert(raw, i); } }
+            var first = parts.indexOf(part('IDAT')[0]);
+            parts = parts.filter(function (p) { return p.name !== 'IDAT'; });
+            parts.splice(first, 0, { name: 'IDAT', data: zlib.deflateSync(raw) });
+        }
+        var table = [], n, k, c;
+        for (n = 0; n < 256; n++) { for (c = n, k = 0; k < 8; k++) { c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; } table[n] = c >>> 0; }
+        return Buffer.concat([png.slice(0, 8)].concat(parts.map(function (p) {
+            var out = Buffer.alloc(12 + p.data.length), crc = 0xffffffff, j;
+            out.writeUInt32BE(p.data.length, 0); out.write(p.name, 4, 'ascii'); p.data.copy(out, 8);
+            for (j = 4; j < 8 + p.data.length; j++) { crc = table[(crc ^ out[j]) & 255] ^ (crc >>> 8); }
+            out.writeUInt32BE((crc ^ 0xffffffff) >>> 0, 8 + p.data.length);
+            return out;
+        })));
+    } catch (e) { return png; }
+}
+
 module.exports = function (ctx) {
     var vetro = ctx.vetro && typeof ctx.vetro === 'object' ? ctx.vetro : {};
     var VHOST = typeof vetro.host === 'string' ? vetro.host : '127.0.0.1', VPORT = typeof vetro.port === 'number' ? vetro.port : 8099;
@@ -545,7 +607,7 @@ module.exports = function (ctx) {
             left += 1;
             fetchImage(url, function (err, hit) {
                 var file = dir + '/' + name + '-' + (i + 1) + '.png';
-                if (!err && hit && isPng(hit.buf) && putFile(file, hit.buf)) { files[names[i]] = file; }
+                if (!err && hit && isPng(hit.buf) && putFile(file, d.darkBar ? lightOnDark(hit.buf) : hit.buf)) { files[names[i]] = file; }
                 left -= 1;
                 if (!left) { ready(); }
             });
@@ -592,7 +654,7 @@ module.exports = function (ctx) {
     function lookSpec(note) {
         var kind = note.mode === 'panel' ? 'panel' : note.mode === 'ticker' ? 'ticker' : 'glass';
         if (kind === 'ticker') {
-            return { lane: 'bar', show: note.duration, urls: [note.image || (note.image2 ? '' : LEVEL_SYMBOL[has(LEVEL_SYMBOL, note.level) ? note.level : 'info']), note.image2], build: function (files) {
+            return { lane: 'bar', darkBar: true, show: note.duration, urls: [note.image || (note.image2 ? '' : LEVEL_SYMBOL[has(LEVEL_SYMBOL, note.level) ? note.level : 'info']), note.image2], build: function (files) {
                 var s = settingsNow();
                 return sceneLib.look('ticker', { title: note.title, message: note.message, color: OVERLAY_COLORS[has(OVERLAY_COLORS, note.level) ? note.level : 'info'], images: [!!files.image, !!files.image2], opacity: s.overlayOpacity, top: s.tickerPosition !== 'bottom', size: s.tickerSize, duration: note.duration });
             } };
@@ -1459,3 +1521,4 @@ module.exports = function (ctx) {
         }
     };
 };
+module.exports.lightOnDark = lightOnDark;

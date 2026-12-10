@@ -66,3 +66,59 @@ test('the shipped helper has the same rules and the simulated motion is the cont
     // the end of the whole run is capped at 60 s (a long text that the estimate lets through is stopped by the helper at the real width); the default speed is 120 px/s
     assert.deepEqual(sim(wrap(strip({t: 'marquee', gap: 0}, {v: 'x'.repeat(10)})), [0, 1]), ['ffffff@200.0,0.0,1.00', 'ffffff@80.0,0.0,1.00']);
 });
+
+// The hub keeps a ticker until the text has run, whatever the sender asked for.
+const create = require(path.join(folder, 'index.js'));
+const {EventEmitter} = require('events');
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+function call(shard, method, sub, body) {
+    return new Promise((resolve, reject) => {
+        const req = new EventEmitter();
+        req.method = method; req.url = '/' + sub; req.headers = {}; req.destroy = () => {};
+        const res = {writeHead(code) { this.code = code; }, end(text) { let j = null; try { j = JSON.parse(text); } catch (e) { /* not JSON */ } resolve({code: this.code, json: j}); }};
+        if (!shard.route(req, res, sub)) return reject(new Error('route not handled: ' + sub));
+        setImmediate(() => { if (body != null) req.emit('data', Buffer.from(JSON.stringify(body))); req.emit('end'); });
+    });
+}
+
+test('marqueeHold covers the whole run (generous width), at most 60 s, 0 without a marquee', () => {
+    assert.equal(scene.marqueeHold(wrap({t: 'box', x: 0, y: 0, w: 10, h: 10, c: 'ffffff'})), 0);
+    // text 10 x 20 x 0.65 = 130 px, strip 200, 100 px/s: one run 3.3 s, a lap with gap 50 is 3.8 s; at 2, 2 laps, + 1 s fade
+    assert.equal(scene.marqueeHold(wrap(strip({t: 'marquee', v: 100, gap: 50, n: 2, at: 2}))), Math.ceil(2 + 3.8 + 3.3 + 1));
+    assert.equal(scene.marqueeHold(wrap(strip({t: 'marquee', v: 40, n: 5}, {v: 'x'.repeat(300), s: 120}))), 60);
+});
+
+test('a ticker stays on screen until its text has run, even if the sender asked for less; hold 0 stays', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nc-hold-'));
+    let config = {};
+    const shard = create({
+        id: 'notification-center', dir: fs.mkdtempSync(path.join(os.tmpdir(), 'nc-hold-shard-')),
+        config: {get: () => JSON.parse(JSON.stringify(config)), set: v => { config = v; }},
+        queueFile: path.join(os.tmpdir(), 'nc-hold-q-' + process.pid + '.json'),
+        overlay: {dir, secondMs: 40}, sound: {gapMs: 0, waitMs: 0, songScale: 0.01},
+        execute: () => Promise.resolve({exit_code: 0, stdout: '', stderr: ''})
+    });
+    if (shard.start) shard.start();
+    const job = () => JSON.parse(fs.readFileSync(path.join(dir, 'job.json'), 'utf8'));
+    try {
+        const text = 'x'.repeat(40);
+        const body = {message: 'm', source: 'hold-test', group: false, lane: 'bar', scene: wrap(strip({t: 'marquee', v: 100, gap: 50}, {v: text}))};
+        body.scene.hold = 2;
+        const need = scene.marqueeHold(body.scene);
+        assert.ok(need > 5);
+        const first = await call(shard, 'POST', 'notify', body); assert.equal(first.json.status, 'shown', JSON.stringify(first));
+        await wait(40 * 4);   // 4 s: the 2 s the sender asked for are long gone
+        assert.equal(job().lanes.bar.scene.hold, need);
+        await wait(40 * (need + 3));
+        assert.equal(job().lanes.bar || null, null, 'gone once the run is over');
+        // the ticker look: duration 1 s, the long message still gets its whole run
+        assert.equal((await call(shard, 'POST', 'notify', {message: 'y'.repeat(120), mode: 'ticker', duration: 1, group: false})).code, 200);
+        await wait(40 * 5);
+        assert.ok(job().lanes.bar.scene.hold > 10, 'the ticker is still there after 5 s');
+        // hold 0 (until dismissed) is left alone
+        assert.equal((await call(shard, 'POST', 'notify', Object.assign({}, body, {priority: 'high', scene: Object.assign({}, body.scene, {hold: 0})}))).code, 200);
+        await wait(40 * 3);
+        assert.equal(job().lanes.bar.scene.hold, 0);
+    } finally { if (shard.stop) shard.stop(); }
+});

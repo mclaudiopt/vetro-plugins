@@ -18,6 +18,22 @@ function only(o, keys) { var k; for (k in o) { if (Object.prototype.hasOwnProper
 // What a marquee lasts, estimated from the text length (0.55 em a character, as the helper does before it has measured): (text + w + gap) / v x n. The helper cuts it at LIMITS.marquee seconds anyway.
 function marqueeSeconds(e) { var a = e.anim; return (e.v.length * (e.s === undefined ? 30 : e.s) * 0.55 + e.w + (a.gap === undefined ? 80 : a.gap)) / (a.v === undefined ? 120 : a.v) * (a.n === undefined ? 1 : a.n); }
 
+// How long a scene with a marquee has to stay so that the text finishes its run (0 = no marquee). Only the helper knows the real width, so the width here is a generous 0.65 em a character:
+// at + the laps (the last one without its gap) + 1 s for the fade out, at most LIMITS.marquee.
+var TEXT_EM = 0.65;
+function marqueeHold(scene) {
+    var els = scene && Array.isArray(scene.els) ? scene.els : [], i, e, a, v, run, lap;
+    for (i = 0; i < els.length; i += 1) {
+        e = els[i]; a = e && e.anim;
+        if (!a || a.t !== 'marquee') { continue; }
+        v = a.v === undefined ? 120 : a.v;
+        run = (e.v.length * (e.s === undefined ? 30 : e.s) * TEXT_EM + e.w) / v;
+        lap = run + (a.gap === undefined ? 80 : a.gap) / v;
+        return Math.min(LIMITS.marquee, Math.ceil((a.at || 0) + lap * ((a.n || 1) - 1) + run + 1));
+    }
+    return 0;
+}
+
 function anim(a, t) {
     var k, kind;
     if (!isObj(a)) { return 'anim must be an object'; }
@@ -217,7 +233,7 @@ function charsFor(width, size) { return Math.max(4, Math.floor(width / (size * 0
 function tickerLook(n) {
     var size = Math.max(24, Math.min(72, Math.round(n.size || 46))), H = Math.round(size * 2.6), W = 1920, pad = Math.round(H * 0.15), ph = H - 2 * pad, pw = Math.round(ph * 2.2);
     var src = n.images[0] ? 'image' : n.images[1] ? 'image2' : '', text = clip(((n.title ? n.title + '  •  ' : '') + (n.message || '')).replace(/\s+/g, ' ').trim(), LIMITS.marqueeText) || ' ';
-    var tx = src ? pad + pw + pad + 6 : 40, strip = W - tx - 20, run = strip + text.length * size * 0.52, speed = 150, at = 1.5;
+    var tx = src ? pad + pw + pad + 6 : 40, strip = W - tx - 20, run = strip + text.length * size * TEXT_EM, speed = 150, at = 1.5;
     if (at + run / speed > 55) { speed = Math.min(400, Math.ceil(run / (55 - at))); }
     var hold = Math.min(60, Math.max(Math.round(n.duration || 8), Math.ceil(at + run / speed + 1))), els = [];
     els.push({ t: 'box', x: 0, y: 0, w: W, h: H, c: '0b1b3a' });
@@ -261,4 +277,4 @@ function look(kind, n) {
     return { fx: fx, lane: panel ? 'panel' : 'bar', scene: { v: 1, area: { w: W, h: H, anchor: panel ? 'cc' : n.top ? 'tc' : 'bc', margin: panel ? 0 : 90 }, opacity: panel ? Math.max(n.opacity, 94) : n.opacity, hold: hold, els: els } };
 }
 
-module.exports = { LIMITS: LIMITS, LANES: LANE_NAMES, MAX_QUEUE: MAX_QUEUE, validate: validate, create: create, offer: offer, step: step, remove: remove, active: active, isFull: isFull, videoUrl: videoUrl, videoOf: videoOf, look: look, wrap: wrap };
+module.exports = { LIMITS: LIMITS, LANES: LANE_NAMES, MAX_QUEUE: MAX_QUEUE, validate: validate, create: create, offer: offer, step: step, remove: remove, active: active, isFull: isFull, marqueeHold: marqueeHold, videoUrl: videoUrl, videoOf: videoOf, look: look, wrap: wrap };

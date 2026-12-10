@@ -526,6 +526,13 @@ module.exports = function (ctx) {
             var built = d.build ? d.build(files) : { scene: item.scene }, v = built.scene && sceneLib.validate(built.scene, name);
             if (lanes.shown[name] !== item) { return; }
             if (!v || !v.ok) { delete laneObj[name]; laneWrite(); setStatus(item.id, 'failed', 'scene refused: ' + (v ? v.error : 'not built')); return; }
+            // A ticker must not leave before its text has gone, whatever the sender asked for (hold 0 stays: until dismissed).
+            var need = sceneLib.marqueeHold(built.scene), hold = built.scene.hold === undefined ? 12 : built.scene.hold;
+            if (need && hold > 0) {
+                built.scene.hold = Math.max(hold, need);
+                item.show = built.scene.hold + 1;   // + the fade out
+                item.endsAt = laneClock() + item.show;
+            }
             laneObj[name] = { id: item.id, images: files, scene: built.scene };
             if (d.video) { try { fs.unlinkSync(overlayDir() + '/' + VIDEO_STATE); } catch (e) { } }   // an old answer of the helper must not be taken for this scene's
             if (built.fx) { laneObj[name].fx = built.fx; }

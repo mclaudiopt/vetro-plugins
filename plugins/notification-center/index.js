@@ -344,13 +344,16 @@ module.exports = function (ctx) {
         job.timer = setTimeout(function () { end('timeout (10 s)'); }, FETCH_DEADLINE_MS);
         get(url, 0);
         function get(u0, hops) {
-            var u = urlmod.parse(u0), lib = u.protocol === 'https:' ? https : http;
+            var u, loc;
+            try { u = urlmod.parse(u0); } catch (e) { return end('bad url'); }
+            var lib = u.protocol === 'https:' ? https : http;
             try {
                 var rq = lib.get({ host: u.hostname, port: u.port, path: u.path, headers: { 'User-Agent': 'vetro-notification-center', 'Accept': 'image/*' }, timeout: 8000 }, function (r) {
                     if (job.done) { r.resume(); return; }
                     if (r.statusCode >= 300 && r.statusCode < 400 && r.headers.location && hops < 3) {
                         r.resume();
-                        return get(urlmod.resolve(u0, r.headers.location), hops + 1);
+                        try { loc = urlmod.resolve(u0, r.headers.location); } catch (e) { return end('bad redirect'); }
+                        return get(loc, hops + 1);
                     }
                     var type = str(r.headers['content-type']).split(';')[0];
                     if (r.statusCode !== 200 || !/^image\/(png|jpe?g|gif|webp|bmp)$/i.test(type)) { r.resume(); return end('not an image (http ' + r.statusCode + ' ' + type + ')'); }

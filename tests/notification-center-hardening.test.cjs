@@ -196,3 +196,23 @@ test('the queue file is written under a temporary name and renamed, leaving no t
         if (process.platform !== 'win32') assert.equal(fs.statSync(target).mode & 0o022, 0, 'not writable by group or others');
     } finally { if (s.stop) s.stop(); }
 });
+
+test('malformed image URL does not throw and does not crash the Shard', async () => {
+    const s = start();
+    try {
+        // Send a notification with a malformed image URL (would throw URIError in url.parse)
+        const badUrls = [
+            'http://%@a.com/xxxx',  // invalid percent encoding
+            'http://',               // incomplete
+            'not-a-url',             // no protocol
+            'http://[invalid]',      // invalid IPv6
+        ];
+        for (const url of badUrls) {
+            const r = await call(s, 'POST', 'notify', {message: 'test', image: url, open: false});
+            assert.ok(r.code === 200 || r.code === 400, 'malformed URL ' + url + ' => ' + r.code);
+        }
+        // Shard should still be alive
+        const r = await call(s, 'POST', 'notify', {message: 'still alive'});
+        assert.equal(r.code, 200);
+    } finally { if (s.stop) s.stop(); }
+});

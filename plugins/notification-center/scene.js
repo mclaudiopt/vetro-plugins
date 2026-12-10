@@ -174,7 +174,12 @@ function offer(h, lane, item, now) {
     if (item.high && l.cur && !l.cur.high) { shelve(l, now); l.queue.unshift(item); }
     else if (item.high) { for (i = 0; i < l.queue.length && l.queue[i].high; i += 1) { } l.queue.splice(i, 0, item); }
     else { l.queue.push(item); }
-    while (l.queue.length > MAX_QUEUE) { h.out.push({ id: l.queue.shift().id, why: 'queue full' }); }
+    while (l.queue.length > MAX_QUEUE) {   // the oldest normal one goes; never the one that has just arrived, unless only high ones wait
+        var drop = -1;
+        for (i = 0; i < l.queue.length && drop < 0; i += 1) { if (!l.queue[i].high && l.queue[i] !== item) { drop = i; } }
+        if (drop < 0) { drop = !item.high ? l.queue.indexOf(item) : l.queue[0] === item ? 1 : 0; }
+        h.out.push({ id: l.queue.splice(drop, 1)[0].id, why: 'queue full' });
+    }
     return gone;
 }
 

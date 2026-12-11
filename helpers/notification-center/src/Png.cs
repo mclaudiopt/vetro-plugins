@@ -123,8 +123,7 @@ internal static partial class NcOverlay
     {
         w = 0; h = 0;
         try { return path.Length > 0 && Path.IsPathRooted(path) && File.Exists(path) ? DecodePng(File.ReadAllBytes(path), out w, out h) : null; }
-        catch (IOException) { return null; }
-        catch (UnauthorizedAccessException) { return null; }
+        catch (Exception) { return null; }   // any bad file: draw without the icon, never take the helper down
     }
 
     // The icon fitted inside a `bw` x `bh` rectangle, keeping its shape (box filter), with rounded corners, drawn through the same pixel-buffer path as the bar.
